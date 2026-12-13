@@ -23,8 +23,8 @@ jobs:
 
       - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # v2
         with:
-          php-version: '8.4'
-          extensions: intl, gd, zip, bcmath, pdo_sqlite, pdo_mysql
+          php-version: '8.6'
+          extensions: intl, gd, zip, bcmath, pdo_sqlite, pdo_pgsql, pdo_mysql
           tools: composer:v2
           coverage: none
 
@@ -43,28 +43,41 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        php: ['8.3', '8.4']
-        db: [sqlite, mysql]
+        php: ['8.3', '8.6']
+        db: [sqlite, pgsql, mysql]
 
     services:
+      postgres:
+        image: postgres:18-alpine
+        env:
+          POSTGRES_DB: testing
+          POSTGRES_USER: test
+          POSTGRES_PASSWORD: test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd="pg_isready -U test -d testing"
+          --health-interval=5s --health-timeout=5s --health-retries=20
       mysql:
         image: mysql:8.4
         env:
-          MYSQL_ROOT_PASSWORD: root
+          MYSQL_ROOT_PASSWORD: test
           MYSQL_DATABASE: testing
+          MYSQL_USER: test
+          MYSQL_PASSWORD: test
         ports:
           - 3306:3306
         options: >-
-          --health-cmd="mysqladmin ping -h 127.0.0.1 -proot"
+          --health-cmd="mysqladmin ping -h 127.0.0.1 -ptest"
           --health-interval=5s --health-timeout=5s --health-retries=20
 
     env:
-      DB_CONNECTION: ${{ matrix.db == 'mysql' && 'mysql' || 'sqlite' }}
+      DB_CONNECTION: ${{ matrix.db }}
       DB_HOST: 127.0.0.1
-      DB_PORT: 3306
-      DB_DATABASE: ${{ matrix.db == 'mysql' && 'testing' || ':memory:' }}
-      DB_USERNAME: root
-      DB_PASSWORD: root
+      DB_PORT: ${{ matrix.db == 'pgsql' && '5432' || '3306' }}
+      DB_DATABASE: ${{ matrix.db == 'sqlite' && ':memory:' || 'testing' }}
+      DB_USERNAME: test
+      DB_PASSWORD: test
 
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -74,7 +87,7 @@ jobs:
       - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # v2
         with:
           php-version: ${{ matrix.php }}
-          extensions: intl, gd, zip, bcmath, pdo_sqlite, pdo_mysql
+          extensions: intl, gd, zip, bcmath, pdo_sqlite, pdo_pgsql, pdo_mysql
           tools: composer:v2
           coverage: none
 
@@ -97,7 +110,7 @@ jobs:
           php artisan key:generate --ansi
 
       - name: Migrations (fresh database)
-        if: matrix.db == 'mysql'
+        if: matrix.db != 'sqlite'
         run: php artisan migrate --force --no-interaction
 
       - name: Pest
@@ -118,12 +131,12 @@ jobs:
         run: |
           set -e
           for path in / /up /login /register; do
-            code=$(curl -s -o /dev/null -w '%{http_code}' "http://localhost:8080$path")
+            code=$(curl -s -o /dev/null -w '%{http_code}' "http://localhost:8004$path")
             echo "$path -> $code"
             test "$code" = "200"
           done
-          curl -sf http://localhost:8080/login | grep -q 'name="email"'
-          code=$(curl -s -o /dev/null -w '%{http_code}' http://localhost:8080/dashboard)
+          curl -sf http://localhost:8004/login | grep -q 'name="email"'
+          code=$(curl -s -o /dev/null -w '%{http_code}' http://localhost:8004/dashboard)
           echo "/dashboard (guest) -> $code"
           test "$code" = "302"
           docker compose exec -T app php artisan migrate:status

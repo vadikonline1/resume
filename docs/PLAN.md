@@ -24,7 +24,7 @@ Proiect **open-source**, care rulează:
 | Componentă | Alegere | De ce |
 |---|---|---|
 | Framework | **Laravel 13** (ultima stabilă: v13.46.0, 2026-12-08) | Ultima versiune majoră stabilă, cere PHP ^8.3 |
-| PHP | **8.4** ca țintă (minim 8.3 la rulare) | `config.platform.php = 8.3.0` în composer.json ține dependențele compatibile cu 8.3 (altfel Composer alege Symfony 8, care cere 8.4) |
+| PHP | **8.6** ca țintă (imaginea Docker, CI); minim 8.3 la rulare | `config.platform.php = 8.3.0` în composer.json ține dependențele compatibile cu 8.3 (altfel Composer alege Symfony 8, care cere 8.4) |
 | UI | **Blade + Livewire 4** + Tailwind CSS (build cu Vite) | Fără SPA separat; merge pe shared hosting dacă asset-urile sunt deja construite |
 | Autentificare web | Starter kit oficial Laravel (Livewire) / Fortify | Login, înregistrare, verificare email, 2FA |
 | API | **Laravel Sanctum** (token-uri personale cu abilități) | Simplu pentru integrări de companii |
@@ -32,7 +32,7 @@ Proiect **open-source**, care rulează:
 | Traduceri conținut CV | `spatie/laravel-translatable` (câmpuri JSON pe limbă) | O coloană per câmp, valori `{ro, ru, en}` |
 | Export PDF | `barryvdh/laravel-dompdf` | Nu cere Chrome/Node, merge pe shared hosting |
 | Cozi / programări | Driver `database` pentru queue, scheduler prin cron | Funcționează identic pe Docker, IIS și shared hosting |
-| Baze de date | **MySQL/MariaDB** (recomandat), **SQLite** (local/hosting mic), PostgreSQL opțional | Doar Eloquent/Query Builder, fără SQL specific unui motor |
+| Baze de date | **PostgreSQL 18** (implicit, Docker), **MySQL/MariaDB** (shared hosting), **SQLite** (local/hosting mic) | Doar Eloquent/Query Builder, fără SQL specific unui motor; CI testează toate trei |
 | Teste | **Pest 4** + PHPUnit 12 | Pest 5 cere PHP 8.4; cât timp minimul la rulare e 8.3 rămânem pe Pest 4 (vezi Faza 1) |
 | Calitate cod | Laravel Pint, Larastan (PHPStan) | Rulate în CI |
 | Licență | **MIT** (de confirmat) | Standard pentru proiecte Laravel |
@@ -234,12 +234,12 @@ Protecții: verificare email obligatorie înainte de trimitere, limită (ex. 20 
 ## 11. Deploy pe trei platforme
 
 ### 11.1 Docker (implicit)
-- `docker-compose.yml`: `app` (PHP 8.4-FPM + extensii: pdo_mysql, pdo_sqlite, intl, gd, zip, bcmath, opcache), `web` (Nginx), `db` (MariaDB), `mailpit` (emailuri locale), `queue` (`php artisan queue:work`), `scheduler` (`php artisan schedule:work`).
+- `docker-compose.yml`: `app` (PHP 8.6-FPM + extensii: pdo_pgsql, pdo_mysql, pdo_sqlite, intl, gd, zip, bcmath, opcache), `web` (Nginx), `db` (PostgreSQL 18), `mailpit` (emailuri locale), `queue` (`php artisan queue:work`), `scheduler` (`php artisan schedule:work`).
 - `Dockerfile` multi-stage: stage Node construiește asset-urile, stage final doar PHP (fără Node în imagine).
 - `make up` / `composer setup` pentru prima pornire (key, migrate, seed demo).
 
 ### 11.2 IIS (Windows)
-- `public/web.config` cu regulile URL Rewrite (echivalentul `.htaccess`), handler FastCGI pentru PHP 8.4 NTS.
+- `public/web.config` cu regulile URL Rewrite (echivalentul `.htaccess`), handler FastCGI pentru PHP 8.6 NTS (sau minim 8.3).
 - Document root = folderul `public`. Permisiuni de scriere pentru `IIS_IUSRS` pe `storage` și `bootstrap/cache`.
 - Cozi și scheduler: **Task Scheduler** la fiecare minut rulează `php artisan schedule:run`; scheduler-ul rulează `queue:work --stop-when-empty`.
 - Ghid în `docs/deploy/iis.md` (module necesare: URL Rewrite, FastCGI; `php.ini` recomandat).
@@ -270,7 +270,7 @@ Protecții: verificare email obligatorie înainte de trimitere, limită (ex. 20 
 ## 13. Testare, CI, documentație
 
 - **Pest**: teste de feature pentru fiecare cerință (vizibilitate date, traduceri cu fallback, tracking view + utm, trimitere email cu `Mail::fake()`, API cu token/abilități, policies).
-- Matrice CI (GitHub Actions): PHP 8.3 și 8.4 × SQLite și MySQL; Pint, Larastan, Pest, build asset-uri, generare `openapi.json` și verificare că e la zi.
+- Matrice CI (GitHub Actions): PHP 8.3 și 8.6 × SQLite, PostgreSQL și MySQL; Pint, Larastan, Pest, build asset-uri, generare `openapi.json` și verificare că e la zi.
 - Job de release: arhivă pentru shared hosting + imagine Docker publicată în GHCR.
 - Documentație în repo: `README.md` (pornire rapidă Docker), `docs/deploy/{docker,iis,shared-hosting}.md`, `docs/api.md`, `CONTRIBUTING.md` (inclusiv cum adaugi un șablon CV), `LICENSE`, `CODE_OF_CONDUCT.md`.
 
@@ -298,14 +298,15 @@ Verifică: `docker compose up` pornește aplicația, login funcționează, teste
 **Livrat în Faza 1:**
 - Laravel 13.46 + starter kit-ul oficial Livewire (Livewire 4, Flux, Fortify): înregistrare, login, verificare email, resetare parolă, 2FA, passkeys, confirmare parolă, setări profil/securitate.
 - `Dockerfile` multi-stage (`base` → `vendor` → `assets` cu Node → `app` fără Node; plus `web` cu Nginx și `test` pentru verificări), extensiile instalate cu `install-php-extensions`.
-- `docker-compose.yml`: app, web (port 8080), db (MariaDB 11.4), mailpit (8025), queue, scheduler. `APP_KEY` se generează automat la prima pornire și se păstrează în volumul `storage`; migrările rulează în containerul `app`.
+- `docker-compose.yml`: app (PHP 8.6), web (port 8004), db (PostgreSQL 18), mailpit (8025), queue, scheduler. `APP_KEY` se generează automat la prima pornire și se păstrează în volumul `storage`; migrările rulează în containerul `app`.
 - `Makefile`: `up`, `down`, `test`, `fresh` (+ `logs`, `shell`, `ps`, `build`).
 - `QUEUE_CONNECTION`, `CACHE_STORE`, `SESSION_DRIVER` = `database` (în `.env.example` și în Docker).
 - Pest (testele starter kit-ului convertite), Pint, Larastan nivel 7; `composer test` le rulează pe toate.
-- CI GitHub Actions (`.github/workflows/ci.yml`): Pint + Larastan, Pest pe PHP 8.3/8.4 × SQLite/MySQL, test de fum `docker compose up` + `make test` în container.
+- CI GitHub Actions (`.github/workflows/ci.yml`): Pint + Larastan (PHP 8.6), Pest pe PHP 8.3/8.6 × SQLite/PostgreSQL/MySQL, test de fum `docker compose up` + `make test` în container.
 - `LICENSE` (MIT), `README.md` cu pornire rapidă în Docker.
 
 **Decizii luate în Faza 1:**
+- **PHP 8.6 și PostgreSQL 18** (cerute la review, 2026-12-13): imaginea Docker și CI folosesc PHP 8.6; baza implicită în Docker este PostgreSQL. Minimul la rulare rămâne 8.3, iar MySQL/MariaDB și SQLite rămân suportate (testate în CI) pentru shared hosting.
 - **Pest 4 în loc de Pest 5**: Pest 5 cere PHP 8.4, iar planul cere rulare și pe 8.3 (și CI pe 8.3). Trecem la Pest 5 când ridicăm minimul la 8.4.
 - **Fonturi locale**: fontul interfeței (Instrument Sans) vine din pachetul npm `@fontsource/instrument-sans`, nu de la un CDN extern. Fără cereri la terți la build sau în browser (GDPR). Atenție: Instrument Sans nu are chirilice; pentru RU se folosește fontul de rezervă al sistemului până alegem un font cu chirilice (Faza 2/4).
 - Fișierele Livewire **nu** au prefixul ⚡ (scriptul opțional al starter kit-ului nu a fost rulat), ca numele să fie portabile pe Windows/IIS și în arhivele zip.
@@ -402,7 +403,7 @@ Adaugă suportul de deploy din docs/PLAN.md §11.2 și §11.3: public/web.config
 docs/deploy/shared-hosting.md (varianta public_html, cron unic, queue:work --stop-when-empty
 din scheduler), suport APP_BASE_PATH în index.php, și un workflow GitHub Actions de release
 care produce o arhivă zip cu vendor/ și public/build/ incluse. Verifică că aplicația rulează
-cu SQLite fără Node instalat (într-un container php:8.4-apache simplu, ca simulare de hosting).
+cu SQLite fără Node instalat (într-un container php:8.6-apache simplu, ca simulare de hosting).
 ```
 
 ### Faza 12 – GDPR, securitate, finisare open-source

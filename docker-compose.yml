@@ -1,4 +1,4 @@
-# Pornire rapidă:  docker compose up -d --build   ->  http://localhost:8080
+# Pornire rapidă:  docker compose up -d --build   ->  http://localhost:8004
 # Emailuri locale (Mailpit):                         http://localhost:8025
 #
 # Valorile de mai jos pot fi suprascrise din fișierul .env de lângă acest fișier
@@ -9,11 +9,11 @@ x-app-env: &app-env
   APP_ENV: ${DOCKER_APP_ENV:-production}
   APP_DEBUG: ${DOCKER_APP_DEBUG:-false}
   APP_KEY: ${APP_KEY:-}
-  APP_URL: ${DOCKER_APP_URL:-http://localhost:8080}
+  APP_URL: ${DOCKER_APP_URL:-http://localhost:8004}
   LOG_CHANNEL: stderr
-  DB_CONNECTION: mariadb
+  DB_CONNECTION: pgsql
   DB_HOST: db
-  DB_PORT: 3306
+  DB_PORT: 5432
   DB_DATABASE: ${DOCKER_DB_DATABASE:-resume}
   DB_USERNAME: ${DOCKER_DB_USERNAME:-resume}
   DB_PASSWORD: ${DOCKER_DB_PASSWORD:-resume}
@@ -73,7 +73,7 @@ services:
     image: resume-web:local
     restart: unless-stopped
     ports:
-      - "${APP_PORT:-8080}:80"
+      - "${APP_PORT:-8004}:80"
     volumes:
       - storage:/var/www/html/storage:ro
     depends_on:
@@ -86,17 +86,16 @@ services:
       retries: 6
 
   db:
-    image: mariadb:11.4
+    image: postgres:18-alpine
     restart: unless-stopped
     environment:
-      MARIADB_DATABASE: ${DOCKER_DB_DATABASE:-resume}
-      MARIADB_USER: ${DOCKER_DB_USERNAME:-resume}
-      MARIADB_PASSWORD: ${DOCKER_DB_PASSWORD:-resume}
-      MARIADB_ROOT_PASSWORD: ${DOCKER_DB_ROOT_PASSWORD:-root}
+      POSTGRES_DB: ${DOCKER_DB_DATABASE:-resume}
+      POSTGRES_USER: ${DOCKER_DB_USERNAME:-resume}
+      POSTGRES_PASSWORD: ${DOCKER_DB_PASSWORD:-resume}
     volumes:
-      - db:/var/lib/mysql
+      - db:/var/lib/postgresql
     healthcheck:
-      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
       interval: 5s
       timeout: 5s
       retries: 20

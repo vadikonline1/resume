@@ -33,9 +33,9 @@ if [ -z "$APP_KEY" ]; then
 fi
 
 if [ "${DB_CONNECTION:-sqlite}" != "sqlite" ]; then
-    echo "[entrypoint] aștept baza de date ${DB_HOST}:${DB_PORT:-3306}..."
+    echo "[entrypoint] aștept baza de date ${DB_HOST}:${DB_PORT}..."
     i=0
-    until php -r 'exit(@fsockopen(getenv("DB_HOST"), (int) (getenv("DB_PORT") ?: 3306)) ? 0 : 1);'; do
+    until php -r '$p = (int) getenv("DB_PORT") ?: (getenv("DB_CONNECTION") === "pgsql" ? 5432 : 3306); exit(@fsockopen(getenv("DB_HOST"), $p) ? 0 : 1);'; do
         i=$((i + 1))
         if [ $i -ge 60 ]; then
             echo "[entrypoint] EROARE: baza de date nu răspunde." >&2

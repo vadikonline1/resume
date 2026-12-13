@@ -7,7 +7,8 @@ Platformă în care fiecare persoană își gestionează CV-ul (în stil Europas
 
 ## Stack
 
-- **Laravel 13**, PHP **8.4** (rulează și pe 8.3)
+- **Laravel 13**, PHP **8.6** (rulează și pe 8.3+)
+- **PostgreSQL 18** (implicit în Docker); merg și MySQL/MariaDB și SQLite
 - **Livewire 4** + Flux UI + Tailwind CSS 4 (build cu Vite)
 - Autentificare: starter kit-ul oficial Laravel Livewire (Fortify)
 - Cozi, cache și sesiuni pe driverul `database` (merge la fel pe Docker, IIS și shared hosting)
@@ -23,23 +24,23 @@ cd resume
 docker compose up -d --build    # sau: make up
 ```
 
-- Aplicația: <http://localhost:8080>
+- Aplicația: <http://localhost:8004>
 - Emailurile trimise (Mailpit): <http://localhost:8025>
 
-La prima pornire, containerul `app` generează automat `APP_KEY` (păstrat în volumul `storage`) și rulează migrările pe MariaDB. Înregistrează-te, deschide emailul de verificare în Mailpit și ești în dashboard.
+La prima pornire, containerul `app` generează automat `APP_KEY` (păstrat în volumul `storage`) și rulează migrările pe PostgreSQL. Înregistrează-te, deschide emailul de verificare în Mailpit și ești în dashboard.
 
 Serviciile din `docker-compose.yml`:
 
 | Serviciu    | Rol                                                         |
 |-------------|-------------------------------------------------------------|
-| `app`       | PHP-FPM 8.4 (pdo_mysql, pdo_sqlite, intl, gd, zip, bcmath, opcache) |
+| `app`       | PHP-FPM 8.6 (pdo_pgsql, pdo_mysql, pdo_sqlite, intl, gd, zip, bcmath, opcache) |
 | `web`       | Nginx, servește `public/` și trimite PHP către `app`        |
-| `db`        | MariaDB 11.4                                                 |
+| `db`        | PostgreSQL 18                                                |
 | `mailpit`   | captează emailurile local                                    |
 | `queue`     | `php artisan queue:work` (coada pe baza de date)            |
 | `scheduler` | `php artisan schedule:work`                                  |
 
-Imaginea se construiește în mai multe etape: asset-urile se compilează cu Node într-o etapă separată, iar imaginea finală conține doar PHP.
+Imaginea se construiește în mai multe etape: asset-urile se compilează cu Node într-o etapă separată, iar imaginea finală conține doar PHP 8.6.
 
 ### Comenzi `make`
 
@@ -57,7 +58,7 @@ Imaginea se construiește în mai multe etape: asset-urile se compilează cu Nod
 Docker Compose citește automat fișierul `.env` de lângă `docker-compose.yml`. Poți seta, de exemplu:
 
 ```dotenv
-APP_PORT=8000                 # portul aplicației (implicit 8080)
+APP_PORT=8000                 # portul aplicației (implicit 8004)
 MAILPIT_PORT=8026             # portul Mailpit (implicit 8025)
 DOCKER_APP_URL=https://cv.exemplu.md
 DOCKER_DB_PASSWORD=o-parola-puternica
@@ -66,7 +67,7 @@ APP_KEY=base64:...            # opțional; altfel se generează automat
 
 ## Dezvoltare fără Docker
 
-Cerințe: PHP 8.3+ (recomandat 8.4) cu extensiile `intl`, `gd`, `zip`, `bcmath`, `pdo_sqlite`/`pdo_mysql`, Composer 2 și Node 22.
+Cerințe: PHP 8.3+ (recomandat 8.6) cu extensiile `intl`, `gd`, `zip`, `bcmath`, `pdo_pgsql`/`pdo_sqlite`/`pdo_mysql`, Composer 2 și Node 22.
 
 ```bash
 composer setup      # install, .env, cheie, migrări pe SQLite, npm install + build
@@ -76,7 +77,7 @@ composer test       # Pint + Larastan + Pest
 
 ## Integrare continuă
 
-GitHub Actions rulează la fiecare push: Pint, Larastan, Pest pe matricea PHP 8.3 / 8.4 × SQLite / MySQL, și un test de fum care pornește tot stack-ul Docker (`docker compose up`) și verifică paginile principale.
+GitHub Actions rulează la fiecare push: Pint, Larastan, Pest pe matricea PHP 8.3 / 8.6 × SQLite / PostgreSQL / MySQL, și un test de fum care pornește tot stack-ul Docker (`docker compose up`) și verifică paginile principale.
 
 ## Deploy
 

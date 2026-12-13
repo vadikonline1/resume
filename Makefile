@@ -6,7 +6,7 @@ COMPOSE ?= docker compose
 help: ## Afișează comenzile disponibile
 	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  %-8s %s\n", $$1, $$2}'
 
-up: ## Construiește imaginile și pornește aplicația (http://localhost:8080)
+up: ## Construiește imaginile și pornește aplicația (http://localhost:8004)
 	$(COMPOSE) up -d --build
 
 down: ## Oprește containerele (datele rămân în volume)

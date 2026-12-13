@@ -1,15 +1,15 @@
 # syntax=docker/dockerfile:1
 
 # ---------------------------------------------------------------------------
-# base: PHP-FPM 8.4 + extensiile necesare aplicației
+# base: PHP-FPM 8.6 + extensiile necesare aplicației
 # ---------------------------------------------------------------------------
-ARG PHP_VERSION=8.4
+ARG PHP_VERSION=8.6
 FROM php:${PHP_VERSION}-fpm-alpine AS base
 
 # install-php-extensions instalează automat bibliotecile de sistem necesare
 # și sare peste extensiile deja prezente (pdo_sqlite vine cu imaginea oficială).
 COPY --from=mlocati/php-extension-installer:2 /usr/bin/install-php-extensions /usr/local/bin/
-RUN install-php-extensions pdo_mysql intl gd zip bcmath opcache pcntl \
+RUN install-php-extensions pdo_pgsql pdo_mysql intl gd zip bcmath opcache pcntl \
     && php -m | grep -qi pdo_sqlite
 
 COPY docker/php/php.ini /usr/local/etc/php/conf.d/zz-app.ini
