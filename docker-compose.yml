@@ -26,6 +26,9 @@ x-app-env: &app-env
   MAIL_USERNAME: null
   MAIL_PASSWORD: null
   MAIL_FROM_ADDRESS: ${MAIL_FROM_ADDRESS:-hello@example.com}
+  ADMIN_NAME: ${ADMIN_NAME:-Administrator}
+  ADMIN_EMAIL: ${ADMIN_EMAIL:-}
+  ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}
 
 x-app: &app
   build:

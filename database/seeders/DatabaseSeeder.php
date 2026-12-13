@@ -15,7 +15,9 @@ class DatabaseSeeder extends Seeder
      */
     public function run(): void
     {
-        // User::factory(10)->create();
+        // Contul de administrator global din ADMIN_* (sare peste dacă ADMIN_EMAIL lipsește).
+        $this->command->call('app:ensure-admin');
+
 
         User::factory()->create([
             'name' => 'Test User',

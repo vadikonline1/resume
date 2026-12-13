@@ -63,7 +63,15 @@ MAILPIT_PORT=8026             # portul Mailpit (implicit 8025)
 DOCKER_APP_URL=https://cv.exemplu.md
 DOCKER_DB_PASSWORD=o-parola-puternica
 APP_KEY=base64:...            # opțional; altfel se generează automat
+ADMIN_EMAIL=admin@exemplu.md  # contul de administrator global
+ADMIN_PASSWORD=minim-12-caractere
+ADMIN_NAME="Administrator"
 ```
+
+Contul de administrator global se creează automat la pornire (după migrări) din `ADMIN_*`.
+Parola se folosește doar la creare; ulterior o schimbi din interfață sau rulezi
+`php artisan app:ensure-admin --reset-password`. Fără Docker (IIS, shared hosting) rulezi
+`php artisan app:ensure-admin` o dată, după `migrate`.
 
 ## Dezvoltare fără Docker
 

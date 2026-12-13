@@ -53,6 +53,7 @@ fi
 
 if [ "${RUN_MIGRATIONS:-false}" = "true" ]; then
     php artisan migrate --force --no-interaction
+    php artisan app:ensure-admin --no-interaction
 fi
 
 touch /tmp/app-ready

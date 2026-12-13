@@ -2,7 +2,7 @@
 
 > Document de lucru. Îl modificăm pe parcurs și construim proiectul fază cu fază după el.
 > Fiecare fază are: scop, ce livrăm, și un **prompt gata de copiat** pentru Claude Code.
-> Ultima actualizare: 2026-12-13 (Faza 1 livrată; adăugat importul din LinkedIn și PDF, §10A și Faza 3A).
+> Ultima actualizare: 2026-12-13 (Faza 1 livrată; import LinkedIn/PDF cu AI + fallback; admin global din .env).
 
 **Stare faze:** ✅ Faza 1 · ⏳ Fazele 2–12
 
@@ -54,7 +54,7 @@ barryvdh/laravel-dompdf, pestphp/pest și cerința minimă de PHP. Actualizează
 
 - **Persoană (candidat)**: are cont, unul sau mai multe CV-uri, dashboard cu statistici, trimite CV pe email.
 - **Companie**: cont de tip companie (sau membru al unei companii), publică anunțuri din UI sau API, își gestionează token-urile API.
-- **Admin**: moderează anunțuri și conturi, gestionează șabloanele CV.
+- **Admin**: moderează anunțuri și conturi, gestionează șabloanele CV. Contul de **administrator global** vine din `.env` (`ADMIN_NAME`, `ADMIN_EMAIL`, `ADMIN_PASSWORD`) și e creat de `php artisan app:ensure-admin` (rulat automat în Docker după migrări; pe IIS/shared hosting o dată, manual). ✅ livrat: coloana `users.role`, enum `UserRole`, comanda și testele.
 - **Vizitator**: vede CV-uri publice (cu datele personale ascunse sau vizibile după setarea persoanei) și anunțurile publice.
 
 ---
@@ -254,7 +254,7 @@ Scop: persoana nu completează CV-ul de la zero. Încarcă exportul din LinkedIn
    - **PDF Europass cu XML atașat** (Europass include datele structurate în PDF ca să poată fi reimportat) → import exact din XML.
    - **PDF LinkedIn** → parser dedicat.
    - **PDF generic** → parser euristic: titluri de secțiuni în RO/RU/EN („Experiență”, „Опыт работы”, „Experience”…), regex pentru perioade, email, telefon, linkuri.
-4. **Extractor AI opțional** (dezactivat implicit, configurat de cine instalează: `CV_IMPORT_AI_DRIVER=none|anthropic|openai|ollama`). Textul se trimite la un serviciu extern doar cu acordul explicit al persoanei, afișat înainte de import. Ollama permite rulare locală, fără terți.
+4. **Extractor AI** (decis: inclus). Se activează din `.env`: `CV_IMPORT_AI_DRIVER=anthropic|openai|ollama` + cheia/URL-ul furnizorului. Dacă AI-ul **nu e configurat**, dă eroare sau timeout, importul **trece automat pe parserul PDF propriu al sistemului** (pașii 2–3), fără ca persoana să rămână blocată. Persoana e informată înainte de import că textul merge la furnizorul AI (GDPR); cu Ollama rulează local, fără terți.
 5. **Ecran de verificare**: textul extras în stânga, secțiunile propuse în dreapta; persoana acceptă, editează sau respinge fiecare secțiune. Abia apoi se creează/completează CV-ul (în limba detectată, setată ca limbă implicită).
 6. PDF scanat (fără text): în Docker se poate activa OCR (`tesseract`, opțional); pe shared hosting se afișează un mesaj clar că PDF-ul nu conține text.
 
@@ -280,7 +280,7 @@ GDPR: fișierul încărcat se șterge imediat după procesare; draftul de import
 - Varianta `public_html`: conținutul din `public/` merge în `public_html`, restul aplicației într-un folder deasupra; `index.php` ajustat prin variabila `APP_BASE_PATH` (documentat). Alternativ, `.htaccess` în rădăcină care redirecționează spre `public/`.
 - Un singur cron: `* * * * * php /home/user/app/artisan schedule:run`, iar scheduler-ul rulează `queue:work --stop-when-empty --max-time=50`.
 - `QUEUE_CONNECTION=database`, `CACHE_STORE=database` sau `file`, `SESSION_DRIVER=database`.
-- Instalator web simplu (opțional) sau instrucțiuni pas cu pas pentru `.env` și `php artisan migrate --force` prin cron/SSH.
+- Instalator web simplu (opțional) sau instrucțiuni pas cu pas pentru `.env`, `php artisan migrate --force` și `php artisan app:ensure-admin` prin cron/SSH.
 - Funcționează cu MySQL sau SQLite.
 
 ---
@@ -345,7 +345,9 @@ Verifică: `docker compose up` pornește aplicația, login funcționează, teste
 
 ### Faza 2 – Roluri, limbi interfață, companii
 ```
-Adaugă rolurile person/company/admin (enum pe users), tabelele companies și company_user,
+Rolurile există deja (users.role + App\Enums\UserRole, admin global din ADMIN_* prin
+app:ensure-admin). Adaugă alegerea rolului la înregistrare, middleware/Gate pentru admin,
+tabelele companies și company_user,
 middleware pentru limbă cu prefix /{locale} (ro, ru, en; implicit ro) și fișiere
 lang/{ro,ru,en}.json pentru tot textul UI existent. La înregistrare utilizatorul alege
 „persoană” sau „companie”. Policies de bază și teste Pest pentru acces pe roluri.
@@ -371,9 +373,11 @@ Implementează importul din docs/PLAN.md §10A și tabelul resume_imports din §
 2) Import PDF cu smalot/pdfparser ca job în coadă: detectare PDF Europass cu XML atașat
    (import exact), PDF LinkedIn „Save to PDF” (parser dedicat), PDF generic (parser euristic
    cu titluri de secțiuni RO/RU/EN, perioade, email, telefon, linkuri).
-3) Interfață ImportExtractor cu implementările HeuristicExtractor și AiExtractor
-   (driver configurabil none|anthropic|openai|ollama, implicit none; consimțământ explicit
-   înainte de trimiterea textului către un serviciu extern).
+3) Interfață ImportExtractor cu implementările AiExtractor și HeuristicExtractor:
+   AiExtractor (driver anthropic|openai|ollama din .env) e folosit când e configurat;
+   dacă lipsește configurarea, dă eroare sau timeout, se folosește automat
+   HeuristicExtractor (parserul PDF propriu). Notificare GDPR înainte de trimiterea
+   textului la un furnizor extern. Teste pentru fallback (AI absent / AI care eșuează).
 4) Ecran Livewire de verificare: text extras vs secțiuni propuse, acceptare/editare/respingere
    per secțiune, apoi creare CV nou sau completare CV existent.
 5) Ștergere fișier după procesare, expirare draft după 24h (scheduler), rate limit.
@@ -477,7 +481,7 @@ o companie cu 3 anunțuri). Rulează un audit de securitate pe tot proiectul și
 4. Companiile pot **căuta** în CV-urile publice? (Afectează GDPR și setarea `hide_in_search`.)
 5. Licența: MIT sau AGPL-3.0 (obligă pe cei care o rulează ca serviciu să publice modificările)?
 6. Numele proiectului și domeniul.
-7. Import PDF: activăm din start extractorul AI (mai precis pe PDF-uri cu format liber) sau rămânem doar pe parserul euristic? Dacă da, cu ce furnizor (Anthropic, OpenAI sau Ollama local)?
+7. ~~Extractor AI la import?~~ Decis: da, cu fallback automat pe parserul PDF propriu. Rămâne de ales furnizorul implicit în exemplele din `.env` (Anthropic, OpenAI sau Ollama local).
 
 ---
 
