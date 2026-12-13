@@ -1,0 +1,88 @@
+# Resume: platformă open-source de CV-uri
+
+Platformă în care fiecare persoană își gestionează CV-ul (în stil Europass), îl publică pe un link propriu, îl traduce în **română, rusă și engleză**, îl trimite companiilor pe email cu urmărirea vizualizărilor, iar companiile publică anunțuri de angajare din interfață sau prin API.
+
+> Proiectul este în construcție, fază cu fază, după planul din [docs/PLAN.md](docs/PLAN.md).
+> Faza 1 (schelet + Docker) este gata: autentificare, verificare email, 2FA, passkeys.
+
+## Stack
+
+- **Laravel 13**, PHP **8.4** (rulează și pe 8.3)
+- **Livewire 4** + Flux UI + Tailwind CSS 4 (build cu Vite)
+- Autentificare: starter kit-ul oficial Laravel Livewire (Fortify)
+- Cozi, cache și sesiuni pe driverul `database` (merge la fel pe Docker, IIS și shared hosting)
+- Teste: **Pest**, stil: **Pint**, analiză statică: **Larastan** (nivel 7)
+
+## Pornire rapidă cu Docker
+
+Ai nevoie doar de Docker (cu Docker Compose v2).
+
+```bash
+git clone https://github.com/vadikonline1/resume.git
+cd resume
+docker compose up -d --build    # sau: make up
+```
+
+- Aplicația: <http://localhost:8080>
+- Emailurile trimise (Mailpit): <http://localhost:8025>
+
+La prima pornire, containerul `app` generează automat `APP_KEY` (păstrat în volumul `storage`) și rulează migrările pe MariaDB. Înregistrează-te, deschide emailul de verificare în Mailpit și ești în dashboard.
+
+Serviciile din `docker-compose.yml`:
+
+| Serviciu    | Rol                                                         |
+|-------------|-------------------------------------------------------------|
+| `app`       | PHP-FPM 8.4 (pdo_mysql, pdo_sqlite, intl, gd, zip, bcmath, opcache) |
+| `web`       | Nginx, servește `public/` și trimite PHP către `app`        |
+| `db`        | MariaDB 11.4                                                 |
+| `mailpit`   | captează emailurile local                                    |
+| `queue`     | `php artisan queue:work` (coada pe baza de date)            |
+| `scheduler` | `php artisan schedule:work`                                  |
+
+Imaginea se construiește în mai multe etape: asset-urile se compilează cu Node într-o etapă separată, iar imaginea finală conține doar PHP.
+
+### Comenzi `make`
+
+| Comandă      | Ce face                                                     |
+|--------------|-------------------------------------------------------------|
+| `make up`    | construiește imaginile și pornește aplicația                |
+| `make down`  | oprește containerele (datele rămân în volume)               |
+| `make test`  | rulează Pint, Larastan și Pest într-un container            |
+| `make fresh` | reface baza de date de la zero (`migrate:fresh`)            |
+| `make logs`  | urmărește logurile                                          |
+| `make shell` | shell în containerul aplicației                             |
+
+### Configurare
+
+Docker Compose citește automat fișierul `.env` de lângă `docker-compose.yml`. Poți seta, de exemplu:
+
+```dotenv
+APP_PORT=8000                 # portul aplicației (implicit 8080)
+MAILPIT_PORT=8026             # portul Mailpit (implicit 8025)
+DOCKER_APP_URL=https://cv.exemplu.md
+DOCKER_DB_PASSWORD=o-parola-puternica
+APP_KEY=base64:...            # opțional; altfel se generează automat
+```
+
+## Dezvoltare fără Docker
+
+Cerințe: PHP 8.3+ (recomandat 8.4) cu extensiile `intl`, `gd`, `zip`, `bcmath`, `pdo_sqlite`/`pdo_mysql`, Composer 2 și Node 22.
+
+```bash
+composer setup      # install, .env, cheie, migrări pe SQLite, npm install + build
+composer dev        # server local + Vite + coadă + loguri
+composer test       # Pint + Larastan + Pest
+```
+
+## Integrare continuă
+
+GitHub Actions rulează la fiecare push: Pint, Larastan, Pest pe matricea PHP 8.3 / 8.4 × SQLite / MySQL, și un test de fum care pornește tot stack-ul Docker (`docker compose up`) și verifică paginile principale.
+
+## Deploy
+
+- **Docker** (implicit): vezi secțiunea de mai sus.
+- **IIS** și **shared hosting**: ghidurile vin în Faza 11 (`docs/deploy/`).
+
+## Licență
+
+[MIT](LICENSE)

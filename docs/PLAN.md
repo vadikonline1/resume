@@ -2,7 +2,9 @@
 
 > Document de lucru. Îl modificăm pe parcurs și construim proiectul fază cu fază după el.
 > Fiecare fază are: scop, ce livrăm, și un **prompt gata de copiat** pentru Claude Code.
-> Ultima actualizare: 2026-12-13.
+> Ultima actualizare: 2026-12-13 (Faza 1 livrată).
+
+**Stare faze:** ✅ Faza 1 · ⏳ Fazele 2–12
 
 ---
 
@@ -22,7 +24,7 @@ Proiect **open-source**, care rulează:
 | Componentă | Alegere | De ce |
 |---|---|---|
 | Framework | **Laravel 13** (ultima stabilă: v13.46.0, 2026-12-08) | Ultima versiune majoră stabilă, cere PHP ^8.3 |
-| PHP | **8.4** ca țintă (minim 8.3 la rulare) | Pest 5 cere 8.4; 8.4 e disponibil pe majoritatea hostingurilor |
+| PHP | **8.4** ca țintă (minim 8.3 la rulare) | `config.platform.php = 8.3.0` în composer.json ține dependențele compatibile cu 8.3 (altfel Composer alege Symfony 8, care cere 8.4) |
 | UI | **Blade + Livewire 4** + Tailwind CSS (build cu Vite) | Fără SPA separat; merge pe shared hosting dacă asset-urile sunt deja construite |
 | Autentificare web | Starter kit oficial Laravel (Livewire) / Fortify | Login, înregistrare, verificare email, 2FA |
 | API | **Laravel Sanctum** (token-uri personale cu abilități) | Simplu pentru integrări de companii |
@@ -31,7 +33,7 @@ Proiect **open-source**, care rulează:
 | Export PDF | `barryvdh/laravel-dompdf` | Nu cere Chrome/Node, merge pe shared hosting |
 | Cozi / programări | Driver `database` pentru queue, scheduler prin cron | Funcționează identic pe Docker, IIS și shared hosting |
 | Baze de date | **MySQL/MariaDB** (recomandat), **SQLite** (local/hosting mic), PostgreSQL opțional | Doar Eloquent/Query Builder, fără SQL specific unui motor |
-| Teste | **Pest 5** + PHPUnit | Teste de feature pentru fiecare funcționalitate |
+| Teste | **Pest 4** + PHPUnit 12 | Pest 5 cere PHP 8.4; cât timp minimul la rulare e 8.3 rămânem pe Pest 4 (vezi Faza 1) |
 | Calitate cod | Laravel Pint, Larastan (PHPStan) | Rulate în CI |
 | Licență | **MIT** (de confirmat) | Standard pentru proiecte Laravel |
 
@@ -280,7 +282,7 @@ Ordinea recomandată. Fiecare fază se termină cu teste verzi și se livrează 
 
 **Flux de livrare (fără PR, fără confirmare manuală):** pentru fiecare fază se ia o clonă proaspătă a `main`, se implementează, se rulează toate testele (Pest, Pint, Larastan, build asset-uri, iar pentru deploy și `docker compose up` + smoke test). Doar dacă totul trece, se face automat push pe `main`. Dacă ceva pică, se repară și se retestează; nimic stricat nu ajunge pe `main`. CI-ul de pe GitHub rulează aceleași verificări după fiecare push.
 
-### Faza 1 – Schelet proiect + Docker
+### Faza 1 – Schelet proiect + Docker ✅ (livrată 2026-12-13)
 ```
 Creează un proiect Laravel 13 (ultima stabilă) în rădăcina repo-ului vadikonline1/resume,
 cu starter kit-ul oficial Livewire (autentificare, verificare email, 2FA), PHP 8.4.
@@ -292,6 +294,22 @@ SESSION_DRIVER pe database. Adaugă Pest, Pint, Larastan și un workflow GitHub 
 (PHP 8.3/8.4 × SQLite/MySQL). Licență MIT, README cu pornire rapidă în Docker.
 Verifică: `docker compose up` pornește aplicația, login funcționează, testele trec.
 ```
+
+**Livrat în Faza 1:**
+- Laravel 13.46 + starter kit-ul oficial Livewire (Livewire 4, Flux, Fortify): înregistrare, login, verificare email, resetare parolă, 2FA, passkeys, confirmare parolă, setări profil/securitate.
+- `Dockerfile` multi-stage (`base` → `vendor` → `assets` cu Node → `app` fără Node; plus `web` cu Nginx și `test` pentru verificări), extensiile instalate cu `install-php-extensions`.
+- `docker-compose.yml`: app, web (port 8080), db (MariaDB 11.4), mailpit (8025), queue, scheduler. `APP_KEY` se generează automat la prima pornire și se păstrează în volumul `storage`; migrările rulează în containerul `app`.
+- `Makefile`: `up`, `down`, `test`, `fresh` (+ `logs`, `shell`, `ps`, `build`).
+- `QUEUE_CONNECTION`, `CACHE_STORE`, `SESSION_DRIVER` = `database` (în `.env.example` și în Docker).
+- Pest (testele starter kit-ului convertite), Pint, Larastan nivel 7; `composer test` le rulează pe toate.
+- CI GitHub Actions (`.github/workflows/ci.yml`): Pint + Larastan, Pest pe PHP 8.3/8.4 × SQLite/MySQL, test de fum `docker compose up` + `make test` în container.
+- `LICENSE` (MIT), `README.md` cu pornire rapidă în Docker.
+
+**Decizii luate în Faza 1:**
+- **Pest 4 în loc de Pest 5**: Pest 5 cere PHP 8.4, iar planul cere rulare și pe 8.3 (și CI pe 8.3). Trecem la Pest 5 când ridicăm minimul la 8.4.
+- **Fonturi locale**: fontul interfeței (Instrument Sans) vine din pachetul npm `@fontsource/instrument-sans`, nu de la un CDN extern. Fără cereri la terți la build sau în browser (GDPR). Atenție: Instrument Sans nu are chirilice; pentru RU se folosește fontul de rezervă al sistemului până alegem un font cu chirilice (Faza 2/4).
+- Fișierele Livewire **nu** au prefixul ⚡ (scriptul opțional al starter kit-ului nu a fost rulat), ca numele să fie portabile pe Windows/IIS și în arhivele zip.
+- Verificarea parolelor compromise (`uncompromised()`, activă în producție) apelează `api.pwnedpasswords.com`; dacă serviciul nu răspunde, înregistrarea merge mai departe și eroarea apare în log.
 
 ### Faza 2 – Roluri, limbi interfață, companii
 ```
