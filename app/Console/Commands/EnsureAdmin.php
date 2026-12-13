@@ -45,7 +45,7 @@ class EnsureAdmin extends Command
 
         if (! $user) {
             $user = new User(['name' => $name, 'email' => $email]);
-            $user->email_verified_at = now();
+            $user->forceFill(['email_verified_at' => now()]);
         }
 
         $user->role = UserRole::Admin;
