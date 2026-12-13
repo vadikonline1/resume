@@ -2,12 +2,16 @@
 
 namespace App\Models;
 
+use App\Enums\CompanyRole;
 use App\Enums\UserRole;
+use Carbon\CarbonImmutable;
 use Database\Factories\UserFactory;
 use Illuminate\Contracts\Auth\MustVerifyEmail;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Hidden;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 use Illuminate\Support\Carbon;
@@ -21,6 +25,8 @@ use Laravel\Fortify\TwoFactorAuthenticatable;
  * @property string $name
  * @property string $email
  * @property UserRole $role
+ * @property string|null $locale
+ * @property CarbonImmutable|null $suspended_at
  * @property Carbon|null $email_verified_at
  * @property string $password
  * @property string|null $two_factor_secret
@@ -29,8 +35,9 @@ use Laravel\Fortify\TwoFactorAuthenticatable;
  * @property string|null $remember_token
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
+ * @property-read Collection<int, Company> $companies
  */
-#[Fillable(['name', 'email', 'password'])]
+#[Fillable(['name', 'email', 'password', 'locale'])]
 #[Hidden(['password', 'two_factor_secret', 'two_factor_recovery_codes', 'remember_token'])]
 class User extends Authenticatable implements MustVerifyEmail, PasskeyUser
 {
@@ -55,12 +62,69 @@ class User extends Authenticatable implements MustVerifyEmail, PasskeyUser
             'email_verified_at' => 'datetime',
             'password' => 'hashed',
             'role' => UserRole::class,
+            'suspended_at' => 'datetime',
         ];
     }
 
     public function isAdmin(): bool
     {
         return $this->role === UserRole::Admin;
+    }
+
+    public function isCompany(): bool
+    {
+        return $this->role === UserRole::Company;
+    }
+
+    public function isPerson(): bool
+    {
+        return $this->role === UserRole::Person;
+    }
+
+    public function isSuspended(): bool
+    {
+        return $this->suspended_at !== null;
+    }
+
+    /**
+     * Companiile din care face parte utilizatorul (în practică cel mult una).
+     *
+     * @return BelongsToMany<Company, $this>
+     */
+    public function companies(): BelongsToMany
+    {
+        return $this->belongsToMany(Company::class)
+            ->withPivot('role')
+            ->withTimestamps();
+    }
+
+    /**
+     * Compania curentă a utilizatorului (prima la care este membru).
+     */
+    public function company(): ?Company
+    {
+        return $this->companies->first();
+    }
+
+    public function companyRole(): ?CompanyRole
+    {
+        $company = $this->company();
+
+        return $company
+            ? CompanyRole::tryFrom((string) $company->getRelationValue('pivot')->getAttribute('role'))
+            : null;
+    }
+
+    public function ownsCompany(Company $company): bool
+    {
+        return $this->companies->contains(
+            fn (Company $c) => $c->is($company) && $c->getRelationValue('pivot')->getAttribute('role') === CompanyRole::Owner->value,
+        );
+    }
+
+    public function belongsToCompany(Company $company): bool
+    {
+        return $this->companies->contains(fn (Company $c) => $c->is($company));
     }
 
     /**

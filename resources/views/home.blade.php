@@ -3,6 +3,11 @@
     <head>
         @include('partials.head', ['title' => __('Home')])
         <meta name="description" content="{{ __('Build your Europass-style CV, publish it on your own link, translate it into Romanian, Russian and English, and see who viewed it.') }}" />
+        <link rel="canonical" href="{{ route('home.localized', app()->getLocale()) }}" />
+        @foreach (\App\Enums\Locale::cases() as $alternate)
+            <link rel="alternate" hreflang="{{ $alternate->value }}" href="{{ route('home.localized', $alternate->value) }}" />
+        @endforeach
+        <link rel="alternate" hreflang="x-default" href="{{ route('home') }}" />
     </head>
     <body class="min-h-screen bg-white text-zinc-800 antialiased dark:bg-zinc-900 dark:text-zinc-100">
         <header class="border-b border-zinc-200 bg-white/80 backdrop-blur dark:border-zinc-800 dark:bg-zinc-900/80">
@@ -13,6 +18,8 @@
                     <a href="#features" class="hidden px-3 py-2 text-sm text-zinc-600 hover:text-zinc-900 sm:inline dark:text-zinc-400 dark:hover:text-white">{{ __('Features') }}</a>
                     <a href="#how-it-works" class="hidden px-3 py-2 text-sm text-zinc-600 hover:text-zinc-900 sm:inline dark:text-zinc-400 dark:hover:text-white">{{ __('How it works') }}</a>
                     <a href="#companies" class="hidden px-3 py-2 text-sm text-zinc-600 hover:text-zinc-900 md:inline dark:text-zinc-400 dark:hover:text-white">{{ __('For companies') }}</a>
+
+                    <x-locale-switcher />
 
                     @auth
                         <flux:button variant="primary" size="sm" :href="route('dashboard')" wire:navigate data-test="home-dashboard-link">
@@ -166,7 +173,7 @@
                     </div>
                     @guest
                         @if (Route::has('register'))
-                            <flux:button :href="route('register')" wire:navigate icon-trailing="arrow-right">
+                            <flux:button :href="route('register', ['type' => 'company'])" data-test="home-register-company-link" wire:navigate icon-trailing="arrow-right">
                                 {{ __('Create a company account') }}
                             </flux:button>
                         @endif

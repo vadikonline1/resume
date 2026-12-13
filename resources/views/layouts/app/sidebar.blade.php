@@ -12,13 +12,38 @@
 
             <flux:sidebar.nav>
                 <flux:sidebar.group :heading="__('Platform')" class="grid">
-                    <flux:sidebar.item icon="home" :href="route('home')" :current="request()->routeIs('home')" wire:navigate>
+                    <flux:sidebar.item icon="home" :href="route('home')" :current="request()->routeIs('home', 'home.localized')" wire:navigate>
                         {{ __('Home') }}
                     </flux:sidebar.item>
                     <flux:sidebar.item icon="layout-grid" :href="route('dashboard')" :current="request()->routeIs('dashboard')" wire:navigate>
                         {{ __('Dashboard') }}
                     </flux:sidebar.item>
                 </flux:sidebar.group>
+
+                @if (auth()->user()->isCompany())
+                    <flux:sidebar.group :heading="__('Company')" class="grid" data-test="nav-company">
+                        <flux:sidebar.item icon="building-office-2" :href="route('company.profile')" :current="request()->routeIs('company.profile')" wire:navigate>
+                            {{ __('Company profile') }}
+                        </flux:sidebar.item>
+                        <flux:sidebar.item icon="users" :href="route('company.members')" :current="request()->routeIs('company.members')" wire:navigate>
+                            {{ __('Members') }}
+                        </flux:sidebar.item>
+                    </flux:sidebar.group>
+                @endif
+
+                @can('admin')
+                    <flux:sidebar.group :heading="__('Administration')" class="grid" data-test="nav-admin">
+                        <flux:sidebar.item icon="shield-check" :href="route('admin.index')" :current="request()->routeIs('admin.index')" wire:navigate>
+                            {{ __('Overview') }}
+                        </flux:sidebar.item>
+                        <flux:sidebar.item icon="user-group" :href="route('admin.users')" :current="request()->routeIs('admin.users')" wire:navigate>
+                            {{ __('Users') }}
+                        </flux:sidebar.item>
+                        <flux:sidebar.item icon="building-office" :href="route('admin.companies')" :current="request()->routeIs('admin.companies', 'admin.companies.show')" wire:navigate>
+                            {{ __('Companies') }}
+                        </flux:sidebar.item>
+                    </flux:sidebar.group>
+                @endcan
             </flux:sidebar.nav>
 
             <flux:spacer />
@@ -33,6 +58,10 @@
                 </flux:sidebar.item>
             </flux:sidebar.nav>
 
+            <div class="hidden px-1 lg:block">
+                <x-locale-switcher position="top" align="start" />
+            </div>
+
             <x-desktop-user-menu class="hidden lg:block" :name="auth()->user()->name" />
         </flux:sidebar>
 
@@ -41,6 +70,8 @@
             <flux:sidebar.toggle class="lg:hidden" icon="bars-2" inset="left" />
 
             <flux:spacer />
+
+            <x-locale-switcher class="me-2" />
 
             <flux:dropdown position="top" align="end">
                 <flux:profile

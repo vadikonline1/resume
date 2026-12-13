@@ -1,6 +1,8 @@
 <?php
 
 use App\Concerns\ProfileValidationRules;
+use App\Enums\Locale;
+use Illuminate\Validation\Rule;
 use Illuminate\Contracts\Auth\MustVerifyEmail;
 use Flux\Flux;
 use Illuminate\Support\Facades\Auth;
@@ -15,6 +17,7 @@ new #[Title('Profile settings')] class extends Component {
 
     public string $name = '';
     public string $email = '';
+    public string $locale = '';
 
     /**
      * Mount the component.
@@ -23,6 +26,7 @@ new #[Title('Profile settings')] class extends Component {
     {
         $this->name = Auth::user()->name;
         $this->email = Auth::user()->email;
+        $this->locale = Auth::user()->locale ?? app()->getLocale();
     }
 
     /**
@@ -36,7 +40,12 @@ new #[Title('Profile settings')] class extends Component {
             $this->email = Str::lower($this->email);
         }
 
-        $validated = $this->validate($this->profileRules($user->id));
+        $validated = $this->validate([
+            ...$this->profileRules($user->id),
+            'locale' => ['required', Rule::enum(Locale::class)],
+        ]);
+
+        $localeChanged = ($user->locale ?? app()->getLocale()) !== $validated['locale'];
 
         $user->fill($validated);
 
@@ -45,6 +54,16 @@ new #[Title('Profile settings')] class extends Component {
         }
 
         $user->save();
+
+        if ($localeChanged) {
+            session()->put('locale', $user->locale);
+            app()->setLocale((string) $user->locale);
+
+            // Reîncărcăm pagina ca toată interfața să apară în limba aleasă.
+            $this->redirectRoute('profile.edit', navigate: false);
+
+            return;
+        }
 
         Flux::toast(variant: 'success', text: __('Profile updated.'));
     }
@@ -111,6 +130,12 @@ new #[Title('Profile settings')] class extends Component {
                     </div>
                 @endif
             </div>
+
+            <flux:select wire:model="locale" :label="__('Interface language')" data-test="profile-locale">
+                @foreach (Locale::cases() as $option)
+                    <flux:select.option :value="$option->value">{{ $option->nativeName() }}</flux:select.option>
+                @endforeach
+            </flux:select>
 
             <div class="flex items-center gap-4">
                 <div class="flex items-center justify-end">

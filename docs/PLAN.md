@@ -2,9 +2,9 @@
 
 > Document de lucru. Îl modificăm pe parcurs și construim proiectul fază cu fază după el.
 > Fiecare fază are: scop, ce livrăm, și un **prompt gata de copiat** pentru Claude Code.
-> Ultima actualizare: 2026-12-13 (Faza 1 livrată; import LinkedIn/PDF cu AI + fallback; admin global din .env).
+> Ultima actualizare: 2026-12-13 (Faza 1 și Faza 2 livrate; import LinkedIn/PDF cu AI + fallback; admin global din .env).
 
-**Stare faze:** ✅ Faza 1 · ⏳ Fazele 2–12
+**Stare faze:** ✅ Faza 1 · ✅ Faza 2 · ⏳ Fazele 3–12
 
 ---
 
@@ -53,8 +53,8 @@ barryvdh/laravel-dompdf, pestphp/pest și cerința minimă de PHP. Actualizează
 ## 2. Concepte și roluri
 
 - **Persoană (candidat)**: are cont, unul sau mai multe CV-uri, dashboard cu statistici, trimite CV pe email.
-- **Companie**: cont de tip companie (sau membru al unei companii), publică anunțuri din UI sau API, își gestionează token-urile API.
-- **Admin**: moderează anunțuri și conturi, gestionează șabloanele CV. Contul de **administrator global** vine din `.env` (`ADMIN_NAME`, `ADMIN_EMAIL`, `ADMIN_PASSWORD`) și e creat de `php artisan app:ensure-admin` (rulat automat în Docker după migrări; pe IIS/shared hosting o dată, manual). ✅ livrat: coloana `users.role`, enum `UserRole`, comanda și testele.
+- **Companie**: cont de tip companie (sau membru al unei companii), publică anunțuri din UI sau API, își gestionează token-urile API. ✅ livrat (Faza 2): înregistrare ca firmă, profil companie, membri `owner`/`member`, invitații pe email.
+- **Admin**: moderează anunțuri și conturi, gestionează șabloanele CV. Contul de **administrator global** vine din `.env` (`ADMIN_NAME`, `ADMIN_EMAIL`, `ADMIN_PASSWORD`) și e creat de `php artisan app:ensure-admin` (rulat automat în Docker după migrări; pe IIS/shared hosting o dată, manual). ✅ livrat: coloana `users.role`, enum `UserRole`, comanda și testele; din Faza 2 și panoul `/admin` (utilizatori, companii, verificare, suspendare).
 - **Vizitator**: vede CV-uri publice (cu datele personale ascunse sau vizibile după setarea persoanei) și anunțurile publice.
 
 ---
@@ -62,9 +62,12 @@ barryvdh/laravel-dompdf, pestphp/pest și cerința minimă de PHP. Actualizează
 ## 3. Model de date (inițial)
 
 ```
-users                id, name, email, password, role(enum: person|company|admin), locale, email_verified_at, 2fa...
-companies            id, name, slug, website, logo_path, verified_at
-company_user         company_id, user_id, role(owner|member)
+users                id, name, email, password, role(enum: person|company|admin), locale, suspended_at,
+                     email_verified_at, 2fa...
+companies            id, name, slug, legal_name, tax_id, website, email, phone, country, city,
+                     industry, size(1-9|10-49|50-249|250+), description, logo_path, verified_at
+company_user         company_id, user_id, role(owner|member)            (unic pe company_id+user_id)
+company_invitations  id, company_id, invited_by, email, role, token (sha256), expires_at (7 zile)
 
 resumes              id, user_id, slug (unic, public), template_key, default_locale,
                      enabled_locales (json: ["ro","en"]), is_published, published_at,
@@ -344,7 +347,7 @@ Verifică: `docker compose up` pornește aplicația, login funcționează, teste
 - Fișierele Livewire **nu** au prefixul ⚡ (scriptul opțional al starter kit-ului nu a fost rulat), ca numele să fie portabile pe Windows/IIS și în arhivele zip.
 - Verificarea parolelor compromise (`uncompromised()`, activă în producție) apelează `api.pwnedpasswords.com`; dacă serviciul nu răspunde, înregistrarea merge mai departe și eroarea apare în log.
 
-### Faza 2 – Roluri, limbi interfață, companii
+### Faza 2 – Roluri, limbi interfață, companii ✅ (livrată 2026-12-13)
 ```
 Rolurile există deja (users.role + App\Enums\UserRole, admin global din ADMIN_* prin
 app:ensure-admin). Adaugă alegerea rolului la înregistrare, middleware/Gate pentru admin,
@@ -353,6 +356,24 @@ middleware pentru limbă cu prefix /{locale} (ro, ru, en; implicit ro) și fiși
 lang/{ro,ru,en}.json pentru tot textul UI existent. La înregistrare utilizatorul alege
 „persoană” sau „companie”. Policies de bază și teste Pest pentru acces pe roluri.
 ```
+
+**Livrat în Faza 2 (2026-12-13):**
+- **Înregistrare cu tipul contului**: „Candidat” (`person`) sau „Companie” (`company`); pentru companie se cere numele firmei și se creează compania cu utilizatorul ca `owner`. Rolul `admin` nu se poate alege (doar din `.env` sau din panoul admin). Link-ul „Creează un cont de companie” de pe Home preselectează tipul.
+- **Companii**: tabelele `companies`, `company_user`, `company_invitations`; profil detaliat (denumire juridică, cod fiscal IDNO/CUI, mărime, domeniu, site, email, telefon, țară, oraș, descriere) la `/company`; slug unic generat automat.
+- **Membri** (`/company/members`): proprietarii invită pe email (link valabil 7 zile, în DB doar hash-ul token-ului), schimbă rolul owner/member, elimină membri; compania păstrează mereu cel puțin un proprietar; membrii pot părăsi compania. Invitatul fără cont se înregistrează direct din invitație (emailul e considerat confirmat); un candidat care acceptă devine cont de companie.
+- **Administrare** (`/admin`, Gate `admin`): statistici, utilizatori (căutare, filtre rol/stare, schimbare rol, suspendare/reactivare; nu pe propriul cont), companii (filtru verificate/în așteptare, verificare, editare, ștergere, membri). Contul suspendat e deconectat la următoarea cerere.
+- **Navigare și dashboard pe roluri**: meniul „Companie” doar pentru conturile de companie, „Administrare” doar pentru admin; dashboard diferit pentru candidat, companie și admin.
+- **Policies**: `CompanyPolicy` (view/create/update/manageMembers/verify/delete), `UserPolicy` (viewAny/changeRole/suspend), middleware `role:` pentru zona companiei.
+- **Limbi interfață RO / RU / EN**: middleware `SetLocale` (prefix `/{locale}` → preferința contului → sesiune → `Accept-Language` → `APP_LOCALE`, implicit `ro`), comutator în meniu/Home/autentificare (`/locale/{lang}`), limba în *Setări → Profil*, `hreflang` + canonical pe Home. Tot textul UI în `lang/{ro,ru,en}.json` (inclusiv emailurile Laravel și paginarea), validări/autentificare în `lang/{ro,ru,en}/*.php`.
+- **Teste**: înregistrare pe roluri, profil/membri/invitații, admin, policies, limbi; test care pică dacă un text din view-uri nu are traducere sau dacă fișierele de limbă au chei diferite. E2E Playwright (desktop + mobil): `qa/e2e-faza2.js` în fișierele proiectului.
+- Seeder: cont demo de companie `company@example.com` / `password` cu „Demo Company”.
+
+**Decizii și abateri în Faza 2:**
+- **Prefixul `/{locale}` doar pe paginile publice** (acum Home: `/ro`, `/ru`, `/en`; în fazele următoare CV-ul public și anunțurile, ca în §4). Paginile din cont (`/dashboard`, `/company`, `/admin`, setări) folosesc limba salvată în cont, ca să nu dublăm toate rutele Fortify/Livewire.
+- **Un utilizator face parte din cel mult o companie** (tabela pivot permite mai multe; restricția e în invitații și la crearea profilului). Se poate relaxa mai târziu cu un „switch” de companie.
+- **Logo-ul companiei** (`logo_path`) există în tabel, dar upload-ul vine odată cu prelucrarea imaginilor (Faza 5/12: redimensionare, fără EXIF).
+- `config('app.default_locale')` ține limba implicită, pentru că `App::setLocale()` suprascrie `app.locale` în timpul cererii.
+- Fontul Instrument Sans nu are chirilice; în rusă se folosește fontul de rezervă al sistemului (rămâne de ales un font cu chirilice în Faza 4).
 
 ### Faza 3 – Model CV + constructor
 ```

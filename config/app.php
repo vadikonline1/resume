@@ -78,7 +78,11 @@ return [
     |
     */
 
-    'locale' => env('APP_LOCALE', 'en'),
+    'locale' => env('APP_LOCALE', 'ro'),
+
+    // Limba implicită a platformei (ro, ru sau en). Spre deosebire de 'locale',
+    // nu se schimbă când middleware-ul SetLocale alege limba unei cereri.
+    'default_locale' => env('APP_LOCALE', 'ro'),
 
     'fallback_locale' => env('APP_FALLBACK_LOCALE', 'en'),
 

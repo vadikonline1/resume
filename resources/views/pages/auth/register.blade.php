@@ -1,5 +1,12 @@
+@php
+    $invitationToken = (string) request('invitation', old('invitation', ''));
+    $invitation = $invitationToken !== '' ? \App\Models\CompanyInvitation::findByPlainToken($invitationToken) : null;
+    $invitation = $invitation && ! $invitation->isExpired() ? $invitation : null;
+    $accountType = old('account_type', request('type') === 'company' ? 'company' : 'person');
+@endphp
+
 <x-layouts::auth :title="__('Register')">
-    <div class="flex flex-col gap-6">
+    <div class="flex flex-col gap-6" x-data="{ type: @js($accountType) }">
         <x-auth-header :title="__('Create an account')" :description="__('Enter your details below to create your account')" />
 
         <!-- Session Status -->
@@ -7,6 +14,54 @@
 
         <form method="POST" action="{{ route('register.store') }}" class="flex flex-col gap-6">
             @csrf
+
+            @if ($invitation)
+                <input type="hidden" name="invitation" value="{{ $invitationToken }}" />
+                <flux:callout icon="building-office-2" data-test="register-invitation">
+                    <flux:callout.text>
+                        {{ __('You were invited to join :company. Your account will be a company account.', ['company' => $invitation->company->name]) }}
+                    </flux:callout.text>
+                </flux:callout>
+            @else
+                <!-- Account type -->
+                <fieldset class="flex flex-col gap-2">
+                    <legend class="mb-2 text-sm font-medium text-zinc-800 dark:text-white">{{ __('Account type') }}</legend>
+                    <div class="grid grid-cols-2 gap-3">
+                        @foreach (\App\Enums\UserRole::registrable() as $role)
+                            <label
+                                class="flex cursor-pointer flex-col gap-1 rounded-lg border p-3 text-sm transition"
+                                :class="type === @js($role->value) ? 'border-zinc-800 bg-zinc-50 dark:border-white dark:bg-zinc-800' : 'border-zinc-200 dark:border-zinc-700'"
+                            >
+                                <span class="flex items-center gap-2 font-medium text-zinc-900 dark:text-white">
+                                    <input type="radio" name="account_type" value="{{ $role->value }}" x-model="type" class="accent-zinc-800" data-test="account-type-{{ $role->value }}" @checked($accountType === $role->value) />
+                                    {{ $role === \App\Enums\UserRole::Person ? __('Candidate') : __('Company') }}
+                                </span>
+                                <span class="text-xs text-zinc-500 dark:text-zinc-400">
+                                    {{ $role === \App\Enums\UserRole::Person ? __('I want to build and send my CV.') : __('I want to publish jobs and manage a team.') }}
+                                </span>
+                            </label>
+                        @endforeach
+                    </div>
+                    @error('account_type')
+                        <flux:text class="text-sm !text-red-500">{{ $message }}</flux:text>
+                    @enderror
+                </fieldset>
+
+                <!-- Company name -->
+                <div x-show="type === 'company'" x-cloak>
+                    <flux:input
+                        name="company_name"
+                        :label="__('Company name')"
+                        :value="old('company_name')"
+                        type="text"
+                        autocomplete="organization"
+                        x-bind:required="type === 'company'"
+                        :placeholder="__('e.g. Acme SRL')"
+                        data-test="company-name-input"
+                    />
+                </div>
+            @endif
+
             <!-- Name -->
             <flux:input
                 name="name"
@@ -23,7 +78,7 @@
             <flux:input
                 name="email"
                 :label="__('Email address')"
-                :value="old('email')"
+                :value="old('email', $invitation?->email)"
                 type="email"
                 required
                 autocomplete="email"
