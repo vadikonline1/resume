@@ -33,7 +33,7 @@ Serviciile din `docker-compose.yml`:
 
 | Serviciu    | Rol                                                         |
 |-------------|-------------------------------------------------------------|
-| `app`       | PHP-FPM 8.6 (pdo_pgsql, pdo_mysql, pdo_sqlite, intl, gd, zip, bcmath, opcache) |
+| `app`       | PHP-FPM 8.6 (mbstring, pdo_pgsql, pdo_mysql, pdo_sqlite, intl, gd, zip, bcmath, opcache) |
 | `web`       | Nginx, servește `public/` și trimite PHP către `app`        |
 | `db`        | PostgreSQL 18                                                |
 | `mailpit`   | captează emailurile local                                    |
