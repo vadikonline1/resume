@@ -2,7 +2,7 @@
 
 > Document de lucru. Îl modificăm pe parcurs și construim proiectul fază cu fază după el.
 > Fiecare fază are: scop, ce livrăm, și un **prompt gata de copiat** pentru Claude Code.
-> Ultima actualizare: 2026-12-13 (Faza 1 livrată).
+> Ultima actualizare: 2026-12-13 (Faza 1 livrată; adăugat importul din LinkedIn și PDF, §10A și Faza 3A).
 
 **Stare faze:** ✅ Faza 1 · ⏳ Fazele 2–12
 
@@ -31,6 +31,7 @@ Proiect **open-source**, care rulează:
 | Documentație API | **dedoc/scramble** (OpenAPI 3 generat automat) | `/docs/api` + fișier `openapi.json` |
 | Traduceri conținut CV | `spatie/laravel-translatable` (câmpuri JSON pe limbă) | O coloană per câmp, valori `{ro, ru, en}` |
 | Export PDF | `barryvdh/laravel-dompdf` | Nu cere Chrome/Node, merge pe shared hosting |
+| Import PDF | `smalot/pdfparser` (PHP pur) | Extrage textul din PDF fără binare externe, merge pe shared hosting |
 | Cozi / programări | Driver `database` pentru queue, scheduler prin cron | Funcționează identic pe Docker, IIS și shared hosting |
 | Baze de date | **PostgreSQL 18** (implicit, Docker), **MySQL/MariaDB** (shared hosting), **SQLite** (local/hosting mic) | Doar Eloquent/Query Builder, fără SQL specific unui motor; CI testează toate trei |
 | Teste | **Pest 4** + PHPUnit 12 | Pest 5 cere PHP 8.4; cât timp minimul la rulare e 8.3 rămânem pe Pest 4 (vezi Faza 1) |
@@ -97,6 +98,11 @@ job_posts            id, company_id, created_by(user_id|null), source(ui|api),
 
 personal_access_tokens (Sanctum, abilități: jobs:read, jobs:write)
 api_request_logs     id, token_id, method, path, status, created_at (pentru audit/rate limit)
+resume_imports       id, user_id, resume_id (nullable, setat după confirmare),
+                     source(linkedin_zip|linkedin_pdf|europass_pdf|pdf), status(uploaded|
+                     processing|review|done|failed), file_path (șters după procesare),
+                     detected_locale, draft (json: secțiuni propuse), warnings (json),
+                     extractor(heuristic|ai), expires_at (draft șters după 24h)
 jobs / failed_jobs / cache / sessions (tabele standard Laravel, driver database)
 ```
 
@@ -231,6 +237,31 @@ Protecții: verificare email obligatorie înainte de trimitere, limită (ex. 20 
 
 ---
 
+## 10A. Import CV: LinkedIn și PDF
+
+Scop: persoana nu completează CV-ul de la zero. Încarcă exportul din LinkedIn sau un PDF, platforma propune secțiunile completate, iar persoana le verifică înainte de salvare.
+
+**Ce permite LinkedIn oficial.** API-ul public („Sign In with LinkedIn” prin OpenID Connect) dă doar nume, email și poză. Experiența, educația și competențele nu sunt disponibile prin API pentru aplicații obișnuite (doar pentru parteneri aprobați), iar scraping-ul profilului încalcă termenii LinkedIn. De aceea importul folosește fișierele pe care persoana le descarcă singură:
+
+1. **Arhiva de date LinkedIn (ZIP)** – recomandat, cel mai complet. LinkedIn: *Settings → Data privacy → Get a copy of your data*. Arhiva vine pe email (de la câteva minute la ~24h) și conține CSV-uri: `Profile.csv`, `Positions.csv`, `Education.csv`, `Skills.csv`, `Languages.csv`, `Certifications.csv`, `Projects.csv`, `Courses.csv`, `Honors.csv`, `Volunteering.csv`, `Email Addresses.csv`, `PhoneNumbers.csv`. Le mapăm 1:1 pe secțiunile CV-ului. Restul arhivei (mesaje, conexiuni etc.) se ignoră și nu se salvează.
+2. **PDF-ul profilului LinkedIn** – din profil, *More → Save to PDF*. Trece prin importul PDF, cu reguli dedicate pentru structura acestui PDF.
+3. **Login cu LinkedIn (opțional)** – doar pentru autentificare și precompletare nume/poză.
+
+**Import din orice PDF** (pipeline, rulat ca job în coadă):
+1. Upload: doar `application/pdf`, max 10 MB, max 10 pagini, rate limit (ex. 10 importuri/zi).
+2. Extragere text cu `smalot/pdfparser`.
+3. Detectare tip:
+   - **PDF Europass cu XML atașat** (Europass include datele structurate în PDF ca să poată fi reimportat) → import exact din XML.
+   - **PDF LinkedIn** → parser dedicat.
+   - **PDF generic** → parser euristic: titluri de secțiuni în RO/RU/EN („Experiență”, „Опыт работы”, „Experience”…), regex pentru perioade, email, telefon, linkuri.
+4. **Extractor AI opțional** (dezactivat implicit, configurat de cine instalează: `CV_IMPORT_AI_DRIVER=none|anthropic|openai|ollama`). Textul se trimite la un serviciu extern doar cu acordul explicit al persoanei, afișat înainte de import. Ollama permite rulare locală, fără terți.
+5. **Ecran de verificare**: textul extras în stânga, secțiunile propuse în dreapta; persoana acceptă, editează sau respinge fiecare secțiune. Abia apoi se creează/completează CV-ul (în limba detectată, setată ca limbă implicită).
+6. PDF scanat (fără text): în Docker se poate activa OCR (`tesseract`, opțional); pe shared hosting se afișează un mesaj clar că PDF-ul nu conține text.
+
+GDPR: fișierul încărcat se șterge imediat după procesare; draftul de import expiră în 24h; nu se păstrează nimic din arhiva LinkedIn în afară de ce acceptă persoana.
+
+---
+
 ## 11. Deploy pe trei platforme
 
 ### 11.1 Docker (implicit)
@@ -330,6 +361,27 @@ drag&drop, upload foto (fără EXIF, redimensionat), previzualizare live. Slug p
 Teste Pest: CRUD, policies (nimeni nu editează CV-ul altcuiva), validări.
 ```
 
+### Faza 3A – Import din LinkedIn și PDF
+```
+Implementează importul din docs/PLAN.md §10A și tabelul resume_imports din §3.
+1) Import arhivă LinkedIn (ZIP): citește CSV-urile Profile, Positions, Education, Skills,
+   Languages, Certifications, Projects, Courses, Honors, Volunteering, Email Addresses,
+   PhoneNumbers (toleră coloane lipsă și antete diferite între versiuni de export),
+   ignoră restul fișierelor, protecție la zip bomb și path traversal.
+2) Import PDF cu smalot/pdfparser ca job în coadă: detectare PDF Europass cu XML atașat
+   (import exact), PDF LinkedIn „Save to PDF” (parser dedicat), PDF generic (parser euristic
+   cu titluri de secțiuni RO/RU/EN, perioade, email, telefon, linkuri).
+3) Interfață ImportExtractor cu implementările HeuristicExtractor și AiExtractor
+   (driver configurabil none|anthropic|openai|ollama, implicit none; consimțământ explicit
+   înainte de trimiterea textului către un serviciu extern).
+4) Ecran Livewire de verificare: text extras vs secțiuni propuse, acceptare/editare/respingere
+   per secțiune, apoi creare CV nou sau completare CV existent.
+5) Ștergere fișier după procesare, expirare draft după 24h (scheduler), rate limit.
+Fixturi de test în tests/Fixtures/imports (arhivă LinkedIn anonimizată, PDF LinkedIn,
+PDF Europass, PDF generic RO și RU, PDF scanat). Teste Pest pentru fiecare tip de sursă,
+pentru cazurile de eroare și pentru policies.
+```
+
 ### Faza 4 – Cele 5 șabloane + PDF
 ```
 Creează sistemul de șabloane din docs/PLAN.md §5: config/resume_templates.php și
@@ -425,6 +477,7 @@ o companie cu 3 anunțuri). Rulează un audit de securitate pe tot proiectul și
 4. Companiile pot **căuta** în CV-urile publice? (Afectează GDPR și setarea `hide_in_search`.)
 5. Licența: MIT sau AGPL-3.0 (obligă pe cei care o rulează ca serviciu să publice modificările)?
 6. Numele proiectului și domeniul.
+7. Import PDF: activăm din start extractorul AI (mai precis pe PDF-uri cu format liber) sau rămânem doar pe parserul euristic? Dacă da, cu ce furnizor (Anthropic, OpenAI sau Ollama local)?
 
 ---
 
