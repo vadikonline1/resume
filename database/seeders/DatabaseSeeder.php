@@ -19,7 +19,6 @@ class DatabaseSeeder extends Seeder
         // Contul de administrator global din ADMIN_* (sare peste dacă ADMIN_EMAIL lipsește).
         Artisan::call('app:ensure-admin');
 
-
         User::factory()->create([
             'name' => 'Test User',
             'email' => 'test@example.com',
