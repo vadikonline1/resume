@@ -1,0 +1,426 @@
+# Plan de prompturi: platformă open-source de CV-uri (Laravel)
+
+> Document de lucru. Îl modificăm pe parcurs și construim proiectul fază cu fază după el.
+> Fiecare fază are: scop, ce livrăm, și un **prompt gata de copiat** pentru Claude Code.
+> Ultima actualizare: 2026-12-13.
+
+---
+
+## 0. Rezumat
+
+O platformă unde fiecare persoană își gestionează CV-ul (în stil Europass), îl publică pe un link propriu, îl traduce în **RO / RU / EN**, îl trimite pe email către companii cu urmărire prin `utm_source`, și vede într-un dashboard câte vizualizări a avut și de unde. Companiile pot publica anunțuri de angajare din interfață sau prin **API** (din sistemele lor).
+
+Proiect **open-source**, care rulează:
+- **Docker** (implicit, pentru local și servere proprii)
+- **IIS** pe Windows (PHP prin FastCGI)
+- **Shared hosting** (fără Node, fără worker permanent, fără Redis)
+
+---
+
+## 1. Stack tehnic (verificat la 2026-12-13)
+
+| Componentă | Alegere | De ce |
+|---|---|---|
+| Framework | **Laravel 13** (ultima stabilă: v13.46.0, 2026-12-08) | Ultima versiune majoră stabilă, cere PHP ^8.3 |
+| PHP | **8.4** ca țintă (minim 8.3 la rulare) | Pest 5 cere 8.4; 8.4 e disponibil pe majoritatea hostingurilor |
+| UI | **Blade + Livewire 4** + Tailwind CSS (build cu Vite) | Fără SPA separat; merge pe shared hosting dacă asset-urile sunt deja construite |
+| Autentificare web | Starter kit oficial Laravel (Livewire) / Fortify | Login, înregistrare, verificare email, 2FA |
+| API | **Laravel Sanctum** (token-uri personale cu abilități) | Simplu pentru integrări de companii |
+| Documentație API | **dedoc/scramble** (OpenAPI 3 generat automat) | `/docs/api` + fișier `openapi.json` |
+| Traduceri conținut CV | `spatie/laravel-translatable` (câmpuri JSON pe limbă) | O coloană per câmp, valori `{ro, ru, en}` |
+| Export PDF | `barryvdh/laravel-dompdf` | Nu cere Chrome/Node, merge pe shared hosting |
+| Cozi / programări | Driver `database` pentru queue, scheduler prin cron | Funcționează identic pe Docker, IIS și shared hosting |
+| Baze de date | **MySQL/MariaDB** (recomandat), **SQLite** (local/hosting mic), PostgreSQL opțional | Doar Eloquent/Query Builder, fără SQL specific unui motor |
+| Teste | **Pest 5** + PHPUnit | Teste de feature pentru fiecare funcționalitate |
+| Calitate cod | Laravel Pint, Larastan (PHPStan) | Rulate în CI |
+| Licență | **MIT** (de confirmat) | Standard pentru proiecte Laravel |
+
+> Notă: Laravel 14 este așteptat în primul trimestru 2027. Planul ține codul pe convenții standard ca upgrade-ul să fie simplu (Rector + `laravel-update-with-rector`).
+
+Prompt de verificare înainte de start (rulat o dată):
+```
+Verifică pe packagist.org și laravel.com ultima versiune stabilă de laravel/framework,
+livewire/livewire, laravel/sanctum, dedoc/scramble, spatie/laravel-translatable,
+barryvdh/laravel-dompdf, pestphp/pest și cerința minimă de PHP. Actualizează tabelul
+„Stack tehnic” din docs/PLAN.md dacă ceva s-a schimbat. Nu instala nimic încă.
+```
+
+---
+
+## 2. Concepte și roluri
+
+- **Persoană (candidat)**: are cont, unul sau mai multe CV-uri, dashboard cu statistici, trimite CV pe email.
+- **Companie**: cont de tip companie (sau membru al unei companii), publică anunțuri din UI sau API, își gestionează token-urile API.
+- **Admin**: moderează anunțuri și conturi, gestionează șabloanele CV.
+- **Vizitator**: vede CV-uri publice (cu datele personale ascunse sau vizibile după setarea persoanei) și anunțurile publice.
+
+---
+
+## 3. Model de date (inițial)
+
+```
+users                id, name, email, password, role(enum: person|company|admin), locale, email_verified_at, 2fa...
+companies            id, name, slug, website, logo_path, verified_at
+company_user         company_id, user_id, role(owner|member)
+
+resumes              id, user_id, slug (unic, public), template_key, default_locale,
+                     enabled_locales (json: ["ro","en"]), is_published, published_at,
+                     privacy (json, vezi §6), photo_path, timestamps, soft deletes
+resume_sections      id, resume_id, type(enum), position, is_visible
+                     tipuri: personal, summary, experience, education, languages,
+                     digital_skills, skills, certificates, projects, volunteering,
+                     driving_licence, hobbies, references, custom
+resume_items         id, section_id, position, data (json traductibil per câmp),
+                     start_date, end_date, is_current
+                     -> câmpurile text (titlu, firmă, descriere) sunt {ro, ru, en}
+
+resume_personal      resume_id, first_name, last_name, headline{ro,ru,en}, email, phone,
+                     address, city, country, birth_date, nationality, links(json)
+                     (separat, pentru că sunt datele sensibile de ascuns)
+
+resume_views         id, resume_id, viewed_at, locale, utm_source, utm_medium,
+                     utm_campaign, utm_content, referrer_host, send_id (nullable),
+                     visitor_hash (sha256 ip+ua+zi+salt), country (opțional), is_bot
+resume_sends         id, resume_id, user_id, to_email, subject, message, locale,
+                     tracking_token (unic, aleator), status(queued|sent|failed),
+                     sent_at, first_opened_at, open_count, error
+                     (emailul real stă doar aici; în link merge doar token-ul)
+
+job_posts            id, company_id, created_by(user_id|null), source(ui|api),
+                     external_id (unic per companie, pentru upsert din API),
+                     title{ro,ru,en}, description{ro,ru,en}, location, remote(enum),
+                     employment_type, salary_min, salary_max, currency,
+                     apply_url, apply_email, status(draft|published|closed|rejected),
+                     published_at, expires_at, soft deletes
+
+personal_access_tokens (Sanctum, abilități: jobs:read, jobs:write)
+api_request_logs     id, token_id, method, path, status, created_at (pentru audit/rate limit)
+jobs / failed_jobs / cache / sessions (tabele standard Laravel, driver database)
+```
+
+Regulă: statisticile se agregă din `resume_views` (zile, surse). Dacă tabelul crește mult, adăugăm `resume_view_daily` (agregat zilnic de un job programat).
+
+---
+
+## 4. Rute (schiță)
+
+**Web public**
+```
+GET  /                              landing + ultimele anunțuri
+GET  /{locale}/cv/{slug}            CV public (locale ∈ ro|ru|en), înregistrează view
+GET  /{locale}/cv/{slug}/pdf        PDF (respectă setările de confidențialitate)
+GET  /t/{tracking_token}            link din email -> redirect la CV cu utm-uri, leagă view de send
+GET  /{locale}/jobs, /jobs/{id}     anunțuri publice
+```
+
+**Web autentificat (persoană)**
+```
+/dashboard                          statistici: total view-uri, pe zile, top utm_source, trimiteri
+/resumes (CRUD)                     listă CV-uri
+/resumes/{id}/edit                  constructor: secțiuni, drag&drop ordine, șablon, previzualizare live
+/resumes/{id}/translations          editor pe limbi (RO/RU/EN alăturat), marcaj „netradus”
+/resumes/{id}/privacy               setări confidențialitate
+/resumes/{id}/send                  formular trimitere email + istoric trimiteri
+/settings/*                         profil, parolă, 2FA, export/ștergere date (GDPR)
+```
+
+**Web autentificat (companie)**
+```
+/company                            profil companie, membri
+/company/jobs (CRUD)                anunțuri
+/company/api-tokens                 creare/revocare token-uri, abilități
+```
+
+**API v1** (`/api/v1`, Sanctum, JSON, rate limit 60/min per token)
+```
+GET    /api/v1/jobs                       listă anunțuri proprii (filtre, paginare)
+POST   /api/v1/jobs                       creare
+GET    /api/v1/jobs/{id}                  detalii
+PUT    /api/v1/jobs/{id}                  actualizare
+DELETE /api/v1/jobs/{id}                  închidere / ștergere
+PUT    /api/v1/jobs/by-external/{extId}   upsert după ID-ul din sistemul companiei (idempotent)
+GET    /api/v1/public/jobs                anunțuri publice (fără token, rate limit pe IP)
+```
+Documentație: `/docs/api` (Scramble) + `public/openapi.json` versionat în repo.
+
+---
+
+## 5. Cele 5 șabloane CV de bază
+
+Toate primesc același model de date și se randează din Blade (HTML + PDF):
+
+1. **Europass** – structura și ordinea secțiunilor Europass, sobru, două coloane la datele personale.
+2. **Classic** – o coloană, tipografie serif, potrivit pentru domenii tradiționale.
+3. **Modern** – bară laterală colorată cu contacte și competențe, conținut în dreapta.
+4. **Minimal** – mult spațiu alb, fără culori, ușor de printat și citit de ATS.
+5. **Creative / Compact** – antet cu fotografie, accent de culoare configurabil, încape pe o pagină.
+
+Structură în cod: `resources/views/templates/{key}/{show,pdf}.blade.php` + `config/resume_templates.php` (cheie, nume, preview, culori permise). Adăugarea unui șablon nou = un folder nou + o intrare în config (documentat în CONTRIBUTING pentru comunitate).
+
+---
+
+## 6. Confidențialitate (cerința 2)
+
+Setări per CV (`resumes.privacy`, JSON):
+```json
+{
+  "mode": "public | link_only | private",
+  "show_email": false, "show_phone": false, "show_address": false,
+  "show_birth_date": false, "show_photo": true, "show_last_name": true,
+  "hide_in_search": true
+}
+```
+Reguli:
+- Pe pagina publică și în PDF-ul public, câmpurile ascunse **nu ajung deloc în HTML** (nu doar CSS ascuns).
+- Când CV-ul e ascuns parțial, apare butonul „Contactează” (formular care trimite mesaj persoanei, fără a-i expune emailul).
+- Proprietarul vede mereu varianta completă + o previzualizare „cum mă vede un vizitator”.
+- Când CV-ul e trimis pe email de proprietar (§8), el poate alege per trimitere: „include datele de contact” (link semnat temporar care arată datele complete).
+- `link_only`: `noindex`, nu apare în căutare/sitemap; `private`: 404 pentru alții.
+
+---
+
+## 7. Traduceri RO / RU / EN (cerința 3)
+
+- Două niveluri separate:
+  1. **Interfața aplicației** (butoane, meniuri): fișiere `lang/{ro,ru,en}.json`, comutator de limbă.
+  2. **Conținutul CV-ului**: traducerea o face **fiecare persoană**. Câmpurile text sunt JSON `{ro, ru, en}`.
+- Persoana alege în setările CV-ului ce limbi activează (`enabled_locales`) și care e implicită.
+- Editorul de traduceri arată limba sursă alături de limba țintă, cu indicator de completare (ex. „EN: 80%”).
+- Pe pagina publică apare selectorul doar pentru limbile activate; câmp netradus -> se afișează limba implicită (configurabil: sau se ascunde).
+- `hreflang` între variantele de limbă ale aceluiași CV; URL cu prefix de limbă.
+- Opțional (fază ulterioară): buton „sugerează traducere” printr-un serviciu extern configurabil, dezactivat implicit.
+
+---
+
+## 8. Trimitere CV pe email (cerința 4)
+
+Flux:
+1. Persoana deschide `/resumes/{id}/send`, introduce **email(uri) companie**, **subiect**, mesaj opțional, limba CV-ului, „atașează PDF” (da/nu).
+2. Se creează câte un rând `resume_sends` per destinatar cu `tracking_token` aleator, și un job în coadă.
+3. Emailul conține linkul: `https://site/t/{token}` care redirecționează la
+   `/{locale}/cv/{slug}?utm_source={domeniul-sau-emailul}&utm_medium=email&utm_campaign=cv_send&utm_content={token}`.
+4. La deschidere se salvează view-ul cu `send_id`; în dashboard persoana vede „company@firma.md a deschis CV-ul de 3 ori”.
+
+Decizie de confidențialitate: cerința spune `utm_source = email`. Recomandarea este ca în URL să fie **domeniul** (`firma.md`) sau doar token-ul, iar emailul complet să rămână în baza de date și să fie afișat doar proprietarului în dashboard. Motiv: adresele de email în URL ajung în loguri, analytics și la terți (GDPR). Comportamentul e configurabil: `CV_UTM_SOURCE_MODE=domain|token|email` (implicit `domain`).
+
+Protecții: verificare email obligatorie înainte de trimitere, limită (ex. 20 trimiteri/zi/persoană), blocare trimitere duplicată la aceeași adresă în 24h, `Reply-To` = emailul persoanei, `From` = adresa platformei (SPF/DKIM corecte), link de dezabonare pentru destinatar (lista `email_suppressions`).
+
+---
+
+## 9. Dashboard și statistici (cerința 1)
+
+- Carduri: total vizualizări, vizitatori unici (după `visitor_hash`), vizualizări în ultimele 7/30 zile, trimiteri și rata de deschidere.
+- Grafic pe zile (filtru 7/30/90 zile, per CV, per limbă).
+- Tabel `utm_source` (+ medium/campaign), referreri, țări (dacă e activă geolocalizarea).
+- Tabel trimiteri: destinatar, dată, status, prima deschidere, număr de deschideri.
+- Excludere: vizitele proprietarului, boții (user-agent), refresh-uri repetate (dedupe 30 min pe `visitor_hash`).
+- Fără cookie-uri de tracking: hash zilnic cu salt rotit, IP-ul brut nu se salvează.
+
+---
+
+## 10. Anunțuri companii (UI + API)
+
+- Companie se înregistrează, își verifică emailul/domeniul; admin poate marca „verificată”.
+- CRUD anunțuri în UI, cu câmpuri traductibile RO/RU/EN.
+- API cu token Sanctum generat din `/company/api-tokens` (abilități `jobs:read`, `jobs:write`), afișat o singură dată.
+- `external_id` + endpoint de upsert permite sincronizare idempotentă din ATS/ERP-ul companiei.
+- Răspunsuri JSON consistente (API Resources), erori standard 422/401/403/404/429, paginare.
+- Opțional ulterior: webhooks (ex. `job.expired`), aplicare la anunț cu un CV din platformă.
+
+---
+
+## 11. Deploy pe trei platforme
+
+### 11.1 Docker (implicit)
+- `docker-compose.yml`: `app` (PHP 8.4-FPM + extensii: pdo_mysql, pdo_sqlite, intl, gd, zip, bcmath, opcache), `web` (Nginx), `db` (MariaDB), `mailpit` (emailuri locale), `queue` (`php artisan queue:work`), `scheduler` (`php artisan schedule:work`).
+- `Dockerfile` multi-stage: stage Node construiește asset-urile, stage final doar PHP (fără Node în imagine).
+- `make up` / `composer setup` pentru prima pornire (key, migrate, seed demo).
+
+### 11.2 IIS (Windows)
+- `public/web.config` cu regulile URL Rewrite (echivalentul `.htaccess`), handler FastCGI pentru PHP 8.4 NTS.
+- Document root = folderul `public`. Permisiuni de scriere pentru `IIS_IUSRS` pe `storage` și `bootstrap/cache`.
+- Cozi și scheduler: **Task Scheduler** la fiecare minut rulează `php artisan schedule:run`; scheduler-ul rulează `queue:work --stop-when-empty`.
+- Ghid în `docs/deploy/iis.md` (module necesare: URL Rewrite, FastCGI; `php.ini` recomandat).
+
+### 11.3 Shared hosting
+- Arhivă de release construită în CI: `vendor/` + `public/build/` incluse, fără nevoie de Node sau Composer pe server.
+- Varianta `public_html`: conținutul din `public/` merge în `public_html`, restul aplicației într-un folder deasupra; `index.php` ajustat prin variabila `APP_BASE_PATH` (documentat). Alternativ, `.htaccess` în rădăcină care redirecționează spre `public/`.
+- Un singur cron: `* * * * * php /home/user/app/artisan schedule:run`, iar scheduler-ul rulează `queue:work --stop-when-empty --max-time=50`.
+- `QUEUE_CONNECTION=database`, `CACHE_STORE=database` sau `file`, `SESSION_DRIVER=database`.
+- Instalator web simplu (opțional) sau instrucțiuni pas cu pas pentru `.env` și `php artisan migrate --force` prin cron/SSH.
+- Funcționează cu MySQL sau SQLite.
+
+---
+
+## 12. Securitate și GDPR
+
+- Policies Laravel pentru fiecare resursă (persoana își vede doar CV-urile ei; compania doar anunțurile ei).
+- Validare prin FormRequest, protecție CSRF, rate limiting la login, trimitere email, API, formular de contact.
+- Upload foto: doar imagini, redimensionare, eliminare EXIF, stocare pe disk `public` cu nume aleatoare.
+- Datele personale din `resume_personal` criptate în DB (cast `encrypted`) unde nu e nevoie de căutare.
+- GDPR: export al tuturor datelor (JSON + PDF), ștergere cont (soft delete + purge după 30 zile), politică de confidențialitate și termeni, retenție statistici (ex. view-uri brute 13 luni, apoi doar agregat).
+- Fără tracking terț implicit; analytics opțional, configurat de cel care instalează.
+- Headere de securitate (CSP, HSTS), `noindex` pentru CV-uri `link_only`.
+- `SECURITY.md` cu proces de raportare vulnerabilități.
+
+---
+
+## 13. Testare, CI, documentație
+
+- **Pest**: teste de feature pentru fiecare cerință (vizibilitate date, traduceri cu fallback, tracking view + utm, trimitere email cu `Mail::fake()`, API cu token/abilități, policies).
+- Matrice CI (GitHub Actions): PHP 8.3 și 8.4 × SQLite și MySQL; Pint, Larastan, Pest, build asset-uri, generare `openapi.json` și verificare că e la zi.
+- Job de release: arhivă pentru shared hosting + imagine Docker publicată în GHCR.
+- Documentație în repo: `README.md` (pornire rapidă Docker), `docs/deploy/{docker,iis,shared-hosting}.md`, `docs/api.md`, `CONTRIBUTING.md` (inclusiv cum adaugi un șablon CV), `LICENSE`, `CODE_OF_CONDUCT.md`.
+
+---
+
+## 14. Faze și prompturi de implementare
+
+Ordinea recomandată. Fiecare fază se termină cu teste verzi și un PR separat.
+
+### Faza 1 – Schelet proiect + Docker
+```
+Creează un proiect Laravel 13 (ultima stabilă) în rădăcina repo-ului vadikonline1/resume,
+cu starter kit-ul oficial Livewire (autentificare, verificare email, 2FA), PHP 8.4.
+Adaugă: docker-compose.yml (app php-fpm 8.4 cu extensiile pdo_mysql, pdo_sqlite, intl, gd,
+zip, bcmath, opcache; nginx; mariadb; mailpit; serviciu queue; serviciu scheduler),
+Dockerfile multi-stage (asset-uri construite cu Node într-un stage separat, imaginea finală
+fără Node), Makefile cu up/down/test/fresh. Configurează QUEUE_CONNECTION, CACHE_STORE și
+SESSION_DRIVER pe database. Adaugă Pest, Pint, Larastan și un workflow GitHub Actions
+(PHP 8.3/8.4 × SQLite/MySQL). Licență MIT, README cu pornire rapidă în Docker.
+Verifică: `docker compose up` pornește aplicația, login funcționează, testele trec.
+```
+
+### Faza 2 – Roluri, limbi interfață, companii
+```
+Adaugă rolurile person/company/admin (enum pe users), tabelele companies și company_user,
+middleware pentru limbă cu prefix /{locale} (ro, ru, en; implicit ro) și fișiere
+lang/{ro,ru,en}.json pentru tot textul UI existent. La înregistrare utilizatorul alege
+„persoană” sau „companie”. Policies de bază și teste Pest pentru acces pe roluri.
+```
+
+### Faza 3 – Model CV + constructor
+```
+Implementează modelul de date din docs/PLAN.md §3: resumes, resume_sections, resume_items,
+resume_personal, cu spatie/laravel-translatable pentru câmpurile text (ro, ru, en) și
+cast encrypted pe datele personale sensibile. Construiește în Livewire 4 editorul de CV:
+listă secțiuni (tipurile Europass), adăugare/editare/ștergere elemente, reordonare
+drag&drop, upload foto (fără EXIF, redimensionat), previzualizare live. Slug public unic.
+Teste Pest: CRUD, policies (nimeni nu editează CV-ul altcuiva), validări.
+```
+
+### Faza 4 – Cele 5 șabloane + PDF
+```
+Creează sistemul de șabloane din docs/PLAN.md §5: config/resume_templates.php și
+resources/views/templates/{europass,classic,modern,minimal,creative}/{show,pdf}.blade.php.
+Toate primesc un ResumeViewModel comun (date deja filtrate după confidențialitate și limbă).
+Export PDF cu barryvdh/laravel-dompdf (fonturi cu suport chirilic pentru RU, ex. DejaVu Sans).
+Selector de șablon cu miniaturi în editor. Teste: fiecare șablon randează HTML și PDF
+fără erori pentru un CV demo în toate cele 3 limbi.
+```
+
+### Faza 5 – Pagina publică + confidențialitate
+```
+Implementează /{locale}/cv/{slug} și /{locale}/cv/{slug}/pdf conform docs/PLAN.md §6:
+moduri public/link_only/private, câmpuri ascunse eliminate complet din HTML și PDF,
+formular „Contactează” care trimite mesaj fără a expune emailul, previzualizare
+„cum mă vede un vizitator” pentru proprietar, noindex pentru link_only, hreflang între limbi.
+Teste Pest care verifică explicit că email/telefon/adresă NU apar în răspuns când sunt ascunse.
+```
+
+### Faza 6 – Traduceri CV
+```
+Construiește editorul de traduceri din docs/PLAN.md §7: setare enabled_locales și
+default_locale per CV, vizualizare alăturată limbă sursă / limbă țintă pe fiecare câmp,
+procent de completare per limbă, fallback configurabil (limba implicită sau ascundere).
+Selectorul de limbă de pe pagina publică arată doar limbile activate. Teste pentru fallback
+și pentru limbile dezactivate (404 sau redirect la limba implicită).
+```
+
+### Faza 7 – Tracking vizualizări + dashboard
+```
+Implementează resume_views și dashboard-ul din docs/PLAN.md §9: înregistrare view la fiecare
+deschidere a CV-ului public (utm_source/medium/campaign/content, referrer host, locale,
+visitor_hash zilnic cu salt, fără IP brut), excludere proprietar și boți, dedupe 30 minute.
+Dashboard Livewire: carduri, grafic pe zile (7/30/90), top utm_source, referreri, filtru pe CV.
+Job programat de agregare zilnică (resume_view_daily) și de ștergere a datelor brute vechi.
+Teste pentru înregistrare, dedupe și excluderi.
+```
+
+### Faza 8 – Trimitere CV pe email
+```
+Implementează fluxul din docs/PLAN.md §8: formular (emailuri, subiect, mesaj, limbă, atașare PDF),
+rând resume_sends per destinatar cu tracking_token, job în coadă care trimite un Mailable,
+rută /t/{token} care redirecționează la CV cu utm-uri și leagă view-ul de trimitere.
+Configurare CV_UTM_SOURCE_MODE=domain|token|email (implicit domain). Limite: verificare email
+obligatorie, 20 trimiteri/zi, fără duplicat în 24h, listă de dezabonare pentru destinatari.
+Istoric trimiteri în dashboard. Teste cu Mail::fake() și Queue::fake().
+```
+
+### Faza 9 – Anunțuri companii (UI)
+```
+Implementează job_posts din docs/PLAN.md §3 și §10: CRUD în panoul companiei cu câmpuri
+traductibile, statusuri draft/published/closed, expirare automată prin scheduler, listă
+publică /{locale}/jobs cu filtre (locație, remote, tip). Moderare de către admin.
+Teste pentru policies și pentru expirare.
+```
+
+### Faza 10 – API pentru companii + OpenAPI
+```
+Adaugă API v1 din docs/PLAN.md §4 cu Laravel Sanctum: pagină /company/api-tokens (creare cu
+abilități jobs:read/jobs:write, token afișat o singură dată, revocare), endpoint-uri CRUD +
+upsert după external_id, endpoint public fără token, API Resources, rate limit 60/min per
+token, log de cereri. Documentație automată cu dedoc/scramble la /docs/api și export
+public/openapi.json; în CI verifică că fișierul e la zi. Scrie docs/api.md cu exemple curl.
+Teste Pest pentru autentificare, abilități, upsert idempotent și erori 401/403/422/429.
+```
+
+### Faza 11 – Deploy IIS și shared hosting
+```
+Adaugă suportul de deploy din docs/PLAN.md §11.2 și §11.3: public/web.config pentru IIS
+(URL Rewrite + FastCGI), ghid docs/deploy/iis.md; pentru shared hosting: ghid
+docs/deploy/shared-hosting.md (varianta public_html, cron unic, queue:work --stop-when-empty
+din scheduler), suport APP_BASE_PATH în index.php, și un workflow GitHub Actions de release
+care produce o arhivă zip cu vendor/ și public/build/ incluse. Verifică că aplicația rulează
+cu SQLite fără Node instalat (într-un container php:8.4-apache simplu, ca simulare de hosting).
+```
+
+### Faza 12 – GDPR, securitate, finisare open-source
+```
+Implementează din docs/PLAN.md §12: export date utilizator (JSON + PDF), ștergere cont cu
+purge programat, retenție statistici, headere de securitate (CSP, HSTS), pagini politică
+de confidențialitate și termeni (șabloane editabile), SECURITY.md, CONTRIBUTING.md (cu ghid
+„cum adaugi un șablon CV”), CODE_OF_CONDUCT.md, seeder demo (un CV complet în 3 limbi,
+o companie cu 3 anunțuri). Rulează un audit de securitate pe tot proiectul și corectează.
+```
+
+---
+
+## 15. Întrebări deschise (de decis la review)
+
+1. Un utilizator poate avea **mai multe CV-uri** sau unul singur cu mai multe variante? (Planul presupune mai multe.)
+2. `utm_source` în link: **domeniul** companiei (recomandat), token, sau emailul complet?
+3. Candidații pot **aplica** direct la anunțurile companiilor cu CV-ul din platformă? (Propus pentru după Faza 10.)
+4. Companiile pot **căuta** în CV-urile publice? (Afectează GDPR și setarea `hide_in_search`.)
+5. Licența: MIT sau AGPL-3.0 (obligă pe cei care o rulează ca serviciu să publice modificările)?
+6. Numele proiectului și domeniul.
+
+---
+
+## 16. Pluginuri Claude Code (în afara repo-ului)
+
+Pluginurile de mai jos se instalează în **Claude Code-ul tău local**, nu fac parte din proiect și nu se adaugă în repo. Rulează comenzile direct în Claude Code:
+
+```
+/plugin marketplace add DietrichGebert/ponytail
+/plugin install ponytail@ponytail
+/plugin marketplace add heydamir/unslop
+/plugin install unslop@heydamir
+/plugin marketplace add google/elephant-goldfish-model
+/plugin install egm@egm
+/plugin marketplace add jarrodwatts/claude-hud
+/plugin install claude-hud@claude-hud
+```
+Plus pluginul **openseo** din categoria open-source/community (din `/plugin` -> Discover).
+
+Recomandat pentru acest proiect (dacă nu le ai deja): pluginul de bune practici Laravel și Laravel Boost (MCP), utile în fazele de implementare.
