@@ -335,6 +335,7 @@ Verifică: `docker compose up` pornește aplicația, login funcționează, teste
 - Pest (testele starter kit-ului convertite), Pint, Larastan nivel 7; `composer test` le rulează pe toate.
 - CI GitHub Actions (`.github/workflows/ci.yml`): Pint + Larastan (PHP 8.6), Pest pe PHP 8.3/8.6 × SQLite/PostgreSQL/MySQL, test de fum `docker compose up` + `make test` în container.
 - `LICENSE` (MIT), `README.md` cu pornire rapidă în Docker.
+- Pagina **Home** (`/`) a proiectului în locul paginii demo Laravel: prezentare, funcționalități, „cum funcționează”, secțiune pentru companii; link „Home” în navigarea aplicației. Lista de anunțuri de pe Home vine în Faza 9.
 
 **Decizii luate în Faza 1:**
 - **PHP 8.6 și PostgreSQL 18** (cerute la review, 2026-12-13): imaginea Docker și CI folosesc PHP 8.6; baza implicită în Docker este PostgreSQL. Minimul la rulare rămâne 8.3, iar MySQL/MariaDB și SQLite rămân suportate (testate în CI) pentru shared hosting.
