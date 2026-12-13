@@ -276,7 +276,9 @@ Protecții: verificare email obligatorie înainte de trimitere, limită (ex. 20 
 
 ## 14. Faze și prompturi de implementare
 
-Ordinea recomandată. Fiecare fază se termină cu teste verzi și un PR separat.
+Ordinea recomandată. Fiecare fază se termină cu teste verzi și se livrează direct pe `main`.
+
+**Flux de livrare (fără PR, fără confirmare manuală):** pentru fiecare fază se ia o clonă proaspătă a `main`, se implementează, se rulează toate testele (Pest, Pint, Larastan, build asset-uri, iar pentru deploy și `docker compose up` + smoke test). Doar dacă totul trece, se face automat push pe `main`. Dacă ceva pică, se repară și se retestează; nimic stricat nu ajunge pe `main`. CI-ul de pe GitHub rulează aceleași verificări după fiecare push.
 
 ### Faza 1 – Schelet proiect + Docker
 ```
