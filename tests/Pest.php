@@ -79,5 +79,8 @@ function companyApiToken(User $user, Company $company, array $abilities = ['jobs
  */
 function apiAuth(string $plainToken): array
 {
+    // Gărzile Auth țin utilizatorul între cereri din același test; îl resetăm ca fiecare cerere să fie independentă.
+    app('auth')->forgetGuards();
+
     return ['Authorization' => 'Bearer '.$plainToken, 'Accept' => 'application/json'];
 }
