@@ -22,10 +22,10 @@ ps: ## Starea containerelor
 	$(COMPOSE) ps
 
 shell: ## Shell în containerul aplicației
-	$(COMPOSE) exec app sh
+	$(COMPOSE) exec -u www-data app sh
 
 test: ## Rulează Pint, Larastan și Pest într-un container
 	$(COMPOSE) --profile tools run --rm --build test
 
 fresh: ## Reface baza de date de la zero (migrate:fresh --seed)
-	$(COMPOSE) exec app php artisan migrate:fresh --seed --force
+	$(COMPOSE) exec -u www-data app php artisan migrate:fresh --seed --force

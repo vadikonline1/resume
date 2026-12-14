@@ -62,7 +62,7 @@ RUN composer dump-autoload --optimize --classmap-authoritative --no-dev --no-int
     && chown -R www-data:www-data storage bootstrap/cache \
     && chmod +x /usr/local/bin/app-entrypoint
 
-USER www-data
+# Fără USER: entrypoint-ul repară permisiunile volumelor ca root, apoi rulează aplicația ca www-data.
 ENTRYPOINT ["app-entrypoint"]
 CMD ["php-fpm"]
 

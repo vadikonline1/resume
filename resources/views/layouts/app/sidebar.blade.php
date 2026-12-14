@@ -50,6 +50,12 @@
                         <flux:sidebar.item icon="building-office" :href="route('admin.companies')" :current="request()->routeIs('admin.companies', 'admin.companies.show')" wire:navigate>
                             {{ __('Companies') }}
                         </flux:sidebar.item>
+                        <flux:sidebar.item icon="envelope" :href="route('admin.notifications')" :current="request()->routeIs('admin.notifications', 'admin.notifications.show')" wire:navigate>
+                            {{ __('Notifications') }}
+                        </flux:sidebar.item>
+                        <flux:sidebar.item icon="cog-6-tooth" :href="route('admin.settings')" :current="request()->routeIs('admin.settings')" wire:navigate>
+                            {{ __('Settings') }}
+                        </flux:sidebar.item>
                     </flux:sidebar.group>
                 @endcan
             </flux:sidebar.nav>
