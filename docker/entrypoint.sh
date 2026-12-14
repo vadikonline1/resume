@@ -12,7 +12,7 @@ rm -f /tmp/app-ready
 # din host); comenzile aplicației rulează ca www-data. php-fpm rămâne master root, iar workerii www-data.
 as_app() {
     if [ "$(id -u)" = "0" ]; then
-        su -p -s /bin/sh www-data -c 'exec "$0" "$@"' "$@"
+        php /usr/local/bin/run-as-www.php "$@"
     else
         "$@"
     fi
@@ -86,6 +86,6 @@ if [ "$1" = "php-fpm" ]; then
     exec "$@"
 fi
 if [ "$(id -u)" = "0" ]; then
-    exec su -p -s /bin/sh www-data -c 'exec "$0" "$@"' "$@"
+    exec php /usr/local/bin/run-as-www.php "$@"
 fi
 exec "$@"

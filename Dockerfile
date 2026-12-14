@@ -53,6 +53,7 @@ COPY --chown=www-data:www-data . .
 COPY --chown=www-data:www-data --from=vendor /var/www/html/vendor ./vendor
 COPY --chown=www-data:www-data --from=assets /app/public/build ./public/build
 COPY docker/entrypoint.sh /usr/local/bin/app-entrypoint
+COPY docker/run-as-www.php /usr/local/bin/run-as-www.php
 
 RUN composer dump-autoload --optimize --classmap-authoritative --no-dev --no-interaction \
     && rm -f .env bootstrap/cache/*.php \
