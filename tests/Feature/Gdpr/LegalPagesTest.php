@@ -20,8 +20,9 @@ test('the English version is used when a translation is missing', function () {
         ->assertOk()
         ->assertSee('Privacy policy', false)
         ->assertSee('Test Operator', false)
-        ->assertSee('30 days', false)
-        ->assertDontSee('{operator}', false);
+        ->assertSee('Notification log', false)
+        ->assertDontSee('{operator}', false)
+        ->assertDontSee('{days}', false);
 });
 
 test('the legal pages without a prefix redirect to the current locale', function () {
