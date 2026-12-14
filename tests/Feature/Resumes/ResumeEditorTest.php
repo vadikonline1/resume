@@ -60,7 +60,7 @@ test('personal details are saved, with sensitive fields encrypted in the databas
     $personal = $resume->personal()->firstOrFail();
     expect($personal->email)->toBe('maria@example.com')
         ->and($personal->getTranslation('headline', 'ro'))->toBe('Contabilă')
-        ->and($personal->links)->toBe([['label' => 'LinkedIn', 'url' => 'https://linkedin.com/in/maria']]);
+        ->and($personal->links)->toEqual([['label' => 'LinkedIn', 'url' => 'https://linkedin.com/in/maria']]);
 
     $raw = DB::table('resume_personal')->where('id', $personal->id)->first();
     foreach (['email', 'phone', 'address', 'birth_date'] as $column) {
@@ -164,8 +164,9 @@ test('language entries store CEFR levels or mother tongue', function () {
         ->assertSee(__('Mother tongue'));
 
     [$english, $romanian] = $section->items()->get()->all();
-    expect($english->meta)->toBe(['cefr' => ['listening' => 'C1', 'writing' => 'B2']])
-        ->and($romanian->meta)->toBe(['native' => true]);
+    // MySQL reordonează cheile JSON, deci comparăm fără ordinea cheilor.
+    expect($english->meta)->toEqual(['cefr' => ['listening' => 'C1', 'writing' => 'B2']])
+        ->and($romanian->meta)->toEqual(['native' => true]);
 });
 
 test('the summary section keeps a single entry', function () {
