@@ -2,6 +2,7 @@
 
 use App\Enums\CompanyRole;
 use App\Models\Company;
+use App\Models\JobPost;
 use App\Models\User;
 
 beforeEach(function () {
@@ -59,7 +60,7 @@ test('a suspended user cannot use the token', function () {
 test('a token never reaches jobs of another company', function () {
     $otherOwner = User::factory()->company()->create();
     $other = Company::factory()->withOwner($otherOwner)->create();
-    $otherJob = App\Models\JobPost::factory()->for($other)->create();
+    $otherJob = JobPost::factory()->for($other)->create();
     $plain = companyApiToken($this->owner, $this->company);
 
     $this->getJson('/api/v1/jobs/'.$otherJob->id, apiAuth($plain))->assertNotFound();

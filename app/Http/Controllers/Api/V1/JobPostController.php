@@ -15,6 +15,7 @@ use App\Models\JobPost;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
 use Illuminate\Http\Response;
 use Illuminate\Validation\Rule;
 
@@ -26,7 +27,7 @@ class JobPostController extends ApiController
 {
     public function __construct(private readonly SaveApiJobPost $jobs) {}
 
-    public function index(Request $request): \Illuminate\Http\Resources\Json\AnonymousResourceCollection
+    public function index(Request $request): AnonymousResourceCollection
     {
         $filters = $request->validate([
             'status' => ['nullable', Rule::in(array_column(JobStatus::cases(), 'value'))],

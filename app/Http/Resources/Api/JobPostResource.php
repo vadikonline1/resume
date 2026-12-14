@@ -2,13 +2,14 @@
 
 namespace App\Http\Resources\Api;
 
+use App\Models\JobPost;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
 /**
  * Anunțul văzut de compania proprietară (docs/PLAN.md §4): include statusul și motivul de moderare.
  *
- * @mixin \App\Models\JobPost
+ * @mixin JobPost
  */
 class JobPostResource extends JsonResource
 {

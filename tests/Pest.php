@@ -1,5 +1,6 @@
 <?php
 
+use App\Models\Company;
 use App\Models\ResumeImport;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -65,7 +66,7 @@ function draftSection(array $draft, string $type): ?array
  *
  * @param  list<string>  $abilities
  */
-function companyApiToken(\App\Models\User $user, \App\Models\Company $company, array $abilities = ['jobs:read', 'jobs:write']): string
+function companyApiToken(User $user, Company $company, array $abilities = ['jobs:read', 'jobs:write']): string
 {
     $created = $user->createToken('test', $abilities);
     $created->accessToken->forceFill(['company_id' => $company->id])->save();

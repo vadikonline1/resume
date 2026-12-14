@@ -2,12 +2,13 @@
 
 namespace App\Http\Resources\Api;
 
+use App\Models\JobPost;
 use Illuminate\Http\Request;
 
 /**
  * Anunțul public (fără token): fără status, ID extern și motiv de moderare.
  *
- * @mixin \App\Models\JobPost
+ * @mixin JobPost
  */
 class PublicJobPostResource extends JobPostResource
 {
