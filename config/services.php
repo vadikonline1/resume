@@ -35,4 +35,11 @@ return [
         ],
     ],
 
+    // Botul Telegram pentru codurile de autentificare în doi pași.
+    // Tokenul îl dă @BotFather; username-ul este fără „@” (ex. resume_cv_bot).
+    'telegram' => [
+        'bot_token' => env('TELEGRAM_BOT_TOKEN'),
+        'bot_username' => env('TELEGRAM_BOT_USERNAME', 'useename_bot'),
+    ],
+
 ];

@@ -3,7 +3,9 @@
 namespace App\Models;
 
 use App\Enums\CompanyRole;
+use App\Enums\TwoFactorMethod;
 use App\Enums\UserRole;
+use App\Services\TelegramBot;
 use Carbon\CarbonImmutable;
 use Database\Factories\UserFactory;
 use Illuminate\Contracts\Auth\MustVerifyEmail;
@@ -30,6 +32,9 @@ use Laravel\Sanctum\HasApiTokens;
  * @property UserRole $role
  * @property string|null $locale
  * @property CarbonImmutable|null $suspended_at
+ * @property string|null $telegram_id
+ * @property CarbonImmutable|null $two_factor_email_enabled_at
+ * @property CarbonImmutable|null $two_factor_telegram_enabled_at
  * @property Carbon|null $email_verified_at
  * @property string $password
  * @property string|null $two_factor_secret
@@ -41,7 +46,7 @@ use Laravel\Sanctum\HasApiTokens;
  * @property Carbon|null $deleted_at
  * @property-read Collection<int, Company> $companies
  */
-#[Fillable(['name', 'email', 'password', 'locale'])]
+#[Fillable(['name', 'email', 'password', 'locale', 'telegram_id'])]
 #[Hidden(['password', 'two_factor_secret', 'two_factor_recovery_codes', 'remember_token'])]
 class User extends Authenticatable implements MustVerifyEmail, PasskeyUser
 {
@@ -67,6 +72,8 @@ class User extends Authenticatable implements MustVerifyEmail, PasskeyUser
             'password' => 'hashed',
             'role' => UserRole::class,
             'suspended_at' => 'datetime',
+            'two_factor_email_enabled_at' => 'datetime',
+            'two_factor_telegram_enabled_at' => 'datetime',
         ];
     }
 
@@ -83,6 +90,35 @@ class User extends Authenticatable implements MustVerifyEmail, PasskeyUser
     public function isPerson(): bool
     {
         return $this->role === UserRole::Person;
+    }
+
+    /**
+     * Metodele de autentificare în doi pași active pentru cont.
+     *
+     * @return list<TwoFactorMethod>
+     */
+    public function twoFactorMethods(): array
+    {
+        $methods = [];
+
+        if ($this->two_factor_secret && $this->two_factor_confirmed_at) {
+            $methods[] = TwoFactorMethod::App;
+        }
+
+        if ($this->two_factor_email_enabled_at) {
+            $methods[] = TwoFactorMethod::Email;
+        }
+
+        if ($this->two_factor_telegram_enabled_at && filled($this->telegram_id) && app(TelegramBot::class)->isConfigured()) {
+            $methods[] = TwoFactorMethod::Telegram;
+        }
+
+        return $methods;
+    }
+
+    public function requiresTwoFactor(): bool
+    {
+        return $this->twoFactorMethods() !== [];
     }
 
     public function isSuspended(): bool

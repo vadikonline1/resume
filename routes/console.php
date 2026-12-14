@@ -15,6 +15,9 @@ Artisan::command('inspire', function () {
 // Importurile de CV expirate (draft mai vechi de 24h) se șterg cu tot cu fișier (GDPR, docs/PLAN.md §10A).
 Schedule::command('model:prune', ['--model' => [ResumeImport::class]])->hourly();
 
+// Botul Telegram răspunde la /start cu ID-ul persoanei (fără webhook; merge și pe HTTP).
+Schedule::command('telegram:poll')->everyMinute()->withoutOverlapping()
+    ->when(fn () => filled(config('services.telegram.bot_token')));
 // Jurnalul notificărilor expediate: intrările mai vechi decât NOTIFICATION_LOG_RETENTION_DAYS (implicit 90).
 Schedule::command('model:prune', ['--model' => [NotificationLog::class]])->daily();
 

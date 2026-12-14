@@ -79,6 +79,7 @@ Parola se folosește doar la creare; ulterior o schimbi din interfață sau rule
 - La înregistrare alegi tipul contului: **candidat** sau **companie** (pentru companie se creează și profilul companiei, cu tine ca proprietar). Proprietarii invită membri pe email din *Companie → Membri*.
 - Administratorul gestionează conturile (rol, suspendare) și companiile (verificare, editare, ștergere) din *Administrare*.
 - Interfața este în **română** (implicit, `APP_LOCALE=ro`), **rusă** și **engleză**: comutator în meniu, preferință salvată în cont, prefix `/ro`, `/ru`, `/en` pe paginile publice. Textele sunt în `lang/{ro,ru,en}.json` și `lang/{ro,ru,en}/*.php`.
+- **Autentificare în doi pași**: aplicație TOTP, cod pe email sau cod pe Telegram (alegi metodele în *Setări → Securitate*). Pentru Telegram: pune `TELEGRAM_BOT_TOKEN` (de la @BotFather) și `TELEGRAM_BOT_USERNAME` (implicit `useename_bot`), apoi în *Setări → Profil* scrie ID-ul Telegram pe care îl primești de la bot după `/start`. Scheduler-ul (`php artisan schedule:run`) trebuie să ruleze, ca botul să răspundă.
 - `php artisan db:seed` creează conturi demo: `test@example.com` (candidat) și `company@example.com` (companie „Demo Company”), ambele cu parola `password`. Nu rula seed-ul în producție.
 
 ## Dezvoltare fără Docker

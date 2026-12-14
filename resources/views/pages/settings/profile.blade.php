@@ -18,6 +18,7 @@ new #[Title('Profile settings')] class extends Component {
     public string $name = '';
     public string $email = '';
     public string $locale = '';
+    public string $telegram_id = '';
 
     /**
      * Mount the component.
@@ -27,6 +28,7 @@ new #[Title('Profile settings')] class extends Component {
         $this->name = Auth::user()->name;
         $this->email = Auth::user()->email;
         $this->locale = Auth::user()->locale ?? app()->getLocale();
+        $this->telegram_id = (string) Auth::user()->telegram_id;
     }
 
     /**
@@ -40,10 +42,16 @@ new #[Title('Profile settings')] class extends Component {
             $this->email = Str::lower($this->email);
         }
 
+        $this->telegram_id = trim($this->telegram_id);
+
         $validated = $this->validate([
             ...$this->profileRules($user->id),
             'locale' => ['required', Rule::enum(Locale::class)],
-        ]);
+            // ID-ul numeric al contului Telegram (cel pe care îl afișează botul la /start).
+            'telegram_id' => ['nullable', 'string', 'regex:/^-?\d{5,20}$/'],
+        ], ['telegram_id.regex' => __('The Telegram ID must contain only digits.')], ['telegram_id' => __('Telegram ID')]);
+
+        $validated['telegram_id'] = filled($validated['telegram_id'] ?? null) ? (string) $validated['telegram_id'] : null;
 
         $localeChanged = ($user->locale ?? app()->getLocale()) !== $validated['locale'];
 
@@ -51,6 +59,13 @@ new #[Title('Profile settings')] class extends Component {
 
         if ($user->isDirty('email')) {
             $user->email_verified_at = null;
+            // Codurile 2FA pe email trebuie confirmate din nou pe adresa nouă.
+            $user->two_factor_email_enabled_at = null;
+        }
+
+        if ($user->isDirty('telegram_id')) {
+            // Un ID nou trebuie confirmat din nou cu un cod trimis de bot.
+            $user->two_factor_telegram_enabled_at = null;
         }
 
         $user->save();
@@ -129,6 +144,21 @@ new #[Title('Profile settings')] class extends Component {
                         @endif
                     </div>
                 @endif
+            </div>
+
+            <div class="flex flex-col gap-2">
+                <flux:input wire:model="telegram_id" :label="__('Telegram ID')" inputmode="numeric" placeholder="123456789" data-test="profile-telegram-id" />
+                @php($telegramBot = app(\App\Services\TelegramBot::class))
+                <flux:text class="text-sm" data-test="profile-telegram-bot">
+                    @if ($telegramBot->url())
+                        {{ __('Our Telegram bot:') }}
+                        <flux:link :href="$telegramBot->url()" target="_blank" rel="noopener">{{ '@'.$telegramBot->username() }}</flux:link>.
+                        {{ __('Open it and press Start: the bot replies with your Telegram ID and can then send you login codes.') }}
+                    @endif
+                    @unless ($telegramBot->isConfigured())
+                        <span class="block text-zinc-500">{{ __('The bot is not active yet: codes by Telegram become available after the administrator adds the bot token.') }}</span>
+                    @endunless
+                </flux:text>
             </div>
 
             <flux:select wire:model="locale" :label="__('Interface language')" data-test="profile-locale">
