@@ -587,6 +587,10 @@ care produce o arhivă zip cu vendor/ și public/build/ incluse. Verifică că a
 cu SQLite fără Node instalat (într-un container php:8.6-apache simplu, ca simulare de hosting).
 ```
 
+**Adăugiri cerute în afara planului inițial (livrate cu administrarea):**
+- `/admin/notification-job`: jurnalul tuturor notificărilor și emailurilor expediate, cu tot conținutul (HTML în iframe sandbox), conținut criptat în baza de date, retenție `NOTIFICATION_LOG_RETENTION_DAYS` (implicit 90 de zile).
+- `/admin/settings`: variabilele platformei gestionate din UI. Fișierul este `./secrets/resume.env` (`SECRETS_ENV_FILE`). Valorile deja existente (mediu, `.env`, fișier) sunt blocate și mascate; din UI se completează doar cele lipsă sau goale, care apoi se scriu în fișier. Cheile de infrastructură (DB, APP_KEY, ADMIN_*) nu pot fi adăugate din UI.
+
 ### Faza 12 – GDPR, securitate, finisare open-source
 ```
 Implementează din docs/PLAN.md §12: export date utilizator (JSON + PDF), ștergere cont cu
