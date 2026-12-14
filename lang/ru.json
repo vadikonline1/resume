@@ -932,5 +932,19 @@
     "When": "Когда",
     "Your new token": "Ваш новый токен",
     "e.g. Production ATS": "напр. ATS, продакшн",
-    "name": "Имя"
+    "name": "Имя",
+    "Privacy settings": "Настройки конфиденциальности",
+    "Privacy and data": "Личные данные",
+    "Download a copy of your data or delete your account": "Скачайте копию своих данных или удалите аккаунт",
+    "Download your data": "Скачать свои данные",
+    "You get a ZIP file with your account details, your CVs as data (JSON) and a PDF of each CV in every language. Your password is asked again before the download.": "Вы получите ZIP-архив с данными аккаунта, резюме в виде данных (JSON) и PDF каждого резюме на каждом языке. Перед скачиванием пароль запрашивается повторно.",
+    "Download my data": "Скачать мои данные",
+    "Delete your account": "Удалить аккаунт",
+    "Deleting your account hides your CVs at once and permanently deletes all of your data after :days days.": "Удаление аккаунта сразу скрывает ваши резюме и через :days дней окончательно удаляет все ваши данные.",
+    "Go to account deletion": "Перейти к удалению аккаунта",
+    "Privacy policy and terms": "Политика конфиденциальности и условия",
+    "Privacy policy": "Политика конфиденциальности",
+    "Terms of use": "Условия использования",
+    "Last updated": "Последнее обновление",
+    "Your account is deactivated and your CVs are hidden right away. All of your data is permanently deleted after :days days. You cannot sign in during that time. Download your data first on the Privacy page if you want a copy.": "Аккаунт деактивирован, резюме сразу скрыты. Все ваши данные окончательно удалятся через :days дней. В этот период войти в аккаунт нельзя. Если хотите копию, сначала скачайте данные на странице «Личные данные»."
 }

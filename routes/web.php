@@ -2,6 +2,7 @@
 
 use App\Enums\Locale;
 use App\Http\Controllers\HomeController;
+use App\Http\Controllers\LegalController;
 use App\Http\Controllers\LocaleController;
 use App\Http\Controllers\PublicJobController;
 use App\Http\Controllers\PublicResumeController;
@@ -21,6 +22,12 @@ Route::get('jobs', [PublicJobController::class, 'redirect'])->name('jobs.redirec
 Route::get('jobs/{job}', [PublicJobController::class, 'redirectShow'])->whereNumber('job');
 Route::get('{locale}/jobs', [PublicJobController::class, 'index'])->where('locale', $locales)->name('jobs.index');
 Route::get('{locale}/jobs/{job}', [PublicJobController::class, 'show'])->where(['locale' => $locales, 'job' => '[0-9]+'])->name('jobs.show');
+
+// Politica de confidențialitate și termenii (docs/PLAN.md §12), în fiecare limbă.
+Route::get('{locale}/privacy', [LegalController::class, 'privacy'])->where('locale', $locales)->name('legal.privacy');
+Route::get('{locale}/terms', [LegalController::class, 'terms'])->where('locale', $locales)->name('legal.terms');
+Route::get('privacy', fn () => redirect()->route('legal.privacy', ['locale' => app()->getLocale()]));
+Route::get('terms', fn () => redirect()->route('legal.terms', ['locale' => app()->getLocale()]));
 
 Route::get('locale/{lang}', LocaleController::class)
     ->where('lang', $locales)

@@ -223,7 +223,11 @@
         <footer class="border-t border-zinc-200 py-8 text-sm text-zinc-500 dark:border-zinc-800 dark:text-zinc-400">
             <div class="mx-auto flex max-w-6xl flex-col gap-2 px-6 sm:flex-row sm:items-center sm:justify-between">
                 <p>© {{ now()->year }} {{ config('app.name', 'Laravel') }} · {{ __('Open-source project under the MIT license') }}</p>
-                <a href="https://github.com/vadikonline1/resume" class="hover:text-zinc-900 dark:hover:text-white" target="_blank" rel="noopener">GitHub</a>
+                <nav class="flex flex-wrap gap-4">
+                    <a href="{{ route('legal.privacy', ['locale' => app()->getLocale()]) }}" class="hover:text-zinc-900 dark:hover:text-white">{{ __('Privacy policy') }}</a>
+                    <a href="{{ route('legal.terms', ['locale' => app()->getLocale()]) }}" class="hover:text-zinc-900 dark:hover:text-white">{{ __('Terms of use') }}</a>
+                    <a href="https://github.com/vadikonline1/resume" class="hover:text-zinc-900 dark:hover:text-white" target="_blank" rel="noopener">GitHub</a>
+                </nav>
             </div>
         </footer>
 

@@ -97,11 +97,24 @@ GitHub Actions rulează la fiecare push: Pint, Larastan, Pest pe matricea PHP 8.
 
 ## Deploy
 
-- **Docker** (implicit): vezi secțiunea de mai sus.
+- **Docker** (implicit): [`docs/deploy/docker.md`](docs/deploy/docker.md), cu HTTPS, backup și actualizare.
 - **IIS** (Windows, FastCGI + URL Rewrite): [`docs/deploy/iis.md`](docs/deploy/iis.md).
 - **Shared hosting** (cPanel, Apache, fără Node pe server): [`docs/deploy/shared-hosting.md`](docs/deploy/shared-hosting.md). Arhiva de release (`resume-shared-hosting-<versiune>.zip`, cu `vendor/` și `public/build/`) se atașează la fiecare tag `v*` din pagina Releases.
 
 Pe IIS și shared hosting nu există un worker permanent: un singur task/cron rulează `schedule:run` în fiecare minut, iar coada se golește din scheduler (`QUEUE_RUN_VIA_SCHEDULER=true`).
+
+## Date personale și confidențialitate
+
+- Fiecare utilizator își descarcă toate datele din *Setări → Date personale și confidențialitate* (ZIP cu JSON și PDF pentru fiecare CV și limbă), cu confirmarea parolei.
+- Ștergerea contului retrage CV-urile imediat, iar datele se șterg definitiv după `ACCOUNT_PURGE_AFTER_DAYS` zile (implicit 30), prin `php artisan accounts:purge` rulat zilnic de scheduler.
+- Politica de confidențialitate și termenii sunt șabloane editabile în `resources/legal/{ro,ru,en}/`; datele operatorului vin din `LEGAL_OPERATOR_NAME` și `LEGAL_CONTACT_EMAIL`.
+- Statisticile brute ale vizualizărilor se păstrează 13 luni, apoi rămân doar agregatele zilnice.
+
+## Contribuții și securitate
+
+- [Cum contribui](CONTRIBUTING.md) (inclusiv cum adaugi un șablon de CV)
+- [Codul de conduită](CODE_OF_CONDUCT.md)
+- [Raportarea vulnerabilităților](SECURITY.md): nu deschide issue public pentru probleme de securitate
 
 ## Licență
 

@@ -9,7 +9,7 @@ use App\Models\JobPost;
 use Illuminate\Database\Seeder;
 
 /**
- * Trei anunțuri publicate și o ciornă pentru compania demo (docs/PLAN.md Faza 12, seeder demo).
+ * Două anunțuri publicate și o ciornă (trei în total) pentru compania demo (docs/PLAN.md Faza 12, seeder demo).
  */
 class DemoJobPostSeeder extends Seeder
 {

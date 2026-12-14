@@ -932,5 +932,19 @@
     "When": "Când",
     "Your new token": "Noul tău token",
     "e.g. Production ATS": "ex. ATS producție",
-    "name": "nume"
+    "name": "nume",
+    "Privacy settings": "Setări de confidențialitate",
+    "Privacy and data": "Date personale și confidențialitate",
+    "Download a copy of your data or delete your account": "Descarcă o copie a datelor tale sau șterge-ți contul",
+    "Download your data": "Descarcă datele tale",
+    "You get a ZIP file with your account details, your CVs as data (JSON) and a PDF of each CV in every language. Your password is asked again before the download.": "Primești un fișier ZIP cu datele contului, CV-urile ca date (JSON) și un PDF pentru fiecare CV, în fiecare limbă. Parola ta ți se cere din nou înainte de descărcare.",
+    "Download my data": "Descarcă datele mele",
+    "Delete your account": "Șterge-ți contul",
+    "Deleting your account hides your CVs at once and permanently deletes all of your data after :days days.": "Ștergerea contului ascunde imediat CV-urile și șterge definitiv toate datele tale după :days zile.",
+    "Go to account deletion": "Mergi la ștergerea contului",
+    "Privacy policy and terms": "Politica de confidențialitate și termenii",
+    "Privacy policy": "Politica de confidențialitate",
+    "Terms of use": "Termeni de utilizare",
+    "Last updated": "Ultima actualizare",
+    "Your account is deactivated and your CVs are hidden right away. All of your data is permanently deleted after :days days. You cannot sign in during that time. Download your data first on the Privacy page if you want a copy.": "Contul tău este dezactivat, iar CV-urile sunt ascunse imediat. Toate datele tale se șterg definitiv după :days zile. În această perioadă nu te mai poți autentifica. Descarcă-ți datele din pagina Date personale, dacă vrei o copie."
 }

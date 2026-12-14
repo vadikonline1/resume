@@ -22,6 +22,9 @@ Schedule::command('model:prune', ['--model' => [NotificationLog::class]])->daily
 // mai vechi de 13 luni (CV_STATS_RAW_RETENTION_DAYS). Rulează prin coadă (database), merge și pe shared hosting.
 Schedule::job(new AggregateResumeViews)->dailyAt('00:20')->name('aggregate-resume-views');
 
+// Conturile șterse (docs/PLAN.md §12): după perioada de grație, datele se șterg definitiv.
+Schedule::command('accounts:purge')->dailyAt('03:10');
+
 // Anunțurile companiilor (docs/PLAN.md §10): după termen, anunțul publicat se închide automat.
 Schedule::command('jobs:expire')->hourly();
 

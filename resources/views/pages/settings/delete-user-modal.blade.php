@@ -1,5 +1,6 @@
 <?php
 
+use App\Actions\Account\DeleteAccount;
 use App\Concerns\PasswordValidationRules;
 use App\Livewire\Actions\Logout;
 use Illuminate\Support\Facades\Auth;
@@ -11,15 +12,20 @@ new class extends Component {
     public string $password = '';
 
     /**
-     * Delete the currently authenticated user.
+     * Dezactivează contul și retrage CV-urile imediat; datele se șterg definitiv după perioada de grație.
      */
-    public function deleteUser(Logout $logout): void
+    public function deleteUser(Logout $logout, DeleteAccount $deleteAccount): void
     {
         $this->validate([
             'password' => $this->currentPasswordRules(),
         ]);
 
-        tap(Auth::user(), $logout(...))->delete();
+        /** @var \App\Models\User $user */
+        $user = Auth::user();
+
+        $deleteAccount($user);
+
+        $logout();
 
         $this->redirect('/', navigate: true);
     }
@@ -31,7 +37,7 @@ new class extends Component {
             <flux:heading size="lg">{{ __('Are you sure you want to delete your account?') }}</flux:heading>
 
             <flux:subheading>
-                {{ __('Once your account is deleted, all of its resources and data will be permanently deleted. Please enter your password to confirm you would like to permanently delete your account.') }}
+                {{ __('Your account is deactivated and your CVs are hidden right away. All of your data is permanently deleted after :days days. You cannot sign in during that time. Download your data first on the Privacy page if you want a copy.', ['days' => config('gdpr.account_purge_after_days')]) }}
             </flux:subheading>
         </div>
 

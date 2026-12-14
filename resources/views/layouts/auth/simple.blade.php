@@ -18,6 +18,10 @@
                 <div class="flex flex-col gap-6">
                     {{ $slot }}
                 </div>
+                <nav class="flex justify-center gap-4 text-xs text-zinc-500 dark:text-zinc-400">
+                    <a href="{{ route('legal.privacy', ['locale' => app()->getLocale()]) }}" class="hover:underline">{{ __('Privacy policy') }}</a>
+                    <a href="{{ route('legal.terms', ['locale' => app()->getLocale()]) }}" class="hover:underline">{{ __('Terms of use') }}</a>
+                </nav>
             </div>
         </div>
 
