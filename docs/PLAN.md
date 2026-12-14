@@ -541,7 +541,7 @@ Selectorul de limbă de pe pagina publică arată doar limbile activate. Teste p
 - Titlurile secțiunilor standard sunt traduse automat (eticheta tipului); intră în procent doar dacă persoana le-a personalizat în limba principală. Titlul unei secțiuni personalizate netraduse cade mereu pe limba principală, și în modul `hide` (altfel secțiunea ar apărea cu eticheta generică).
 - Butonul „sugerează traducere” (serviciu extern) rămâne opțional pentru o fază ulterioară, cum spune §7.
 
-### Faza 7 – Tracking vizualizări + dashboard
+### Faza 7 – Tracking vizualizări + dashboard ✅ (livrată 2026-12-14)
 ```
 Implementează resume_views și dashboard-ul din docs/PLAN.md §9: înregistrare view la fiecare
 deschidere a CV-ului public (utm_source/medium/campaign/content, referrer host, locale,
@@ -551,7 +551,24 @@ Job programat de agregare zilnică (resume_view_daily) și de ștergere a datelo
 Teste pentru înregistrare, dedupe și excluderi.
 ```
 
-### Faza 8 – Trimitere CV pe email
+**Livrat în Faza 7 (2026-12-14):**
+- **Înregistrarea vizitelor** (`App\Stats\ViewRecorder`, apelat din `PublicResumeController::show()` și `pdf()` doar când `! $canManage`): tabelul `resume_views` (migrarea `2026_12_14_400000`) cu `kind` (`page` | `pdf`), `viewed_at`/`viewed_on`, limba, `utm_source/medium/campaign/content` (curățate, max. 100 caractere; sursa și canalul în minuscule), `referrer_host` (doar domeniul, fără `www.`; navigarea internă nu se salvează), `visitor_hash`, `country` (opțional), `send_id` (nullable, cheia străină vine în Faza 8).
+- **Fără IP brut și fără cookie-uri**: `visitor_hash` = sha256(ip | user-agent | zi | salt), cu salt aleator nou în fiecare zi ținut doar în cache (expiră după 2 zile). Vizitatorii unici se numără pe zi.
+- **Excluderi**: proprietarul și adminul, boții/crawlerele/previzualizările de link/uneltele automate (după user-agent, inclusiv `HeadlessChrome`), cererile fără user-agent și prefetch/prerender. **Dedupe** 30 de minute pe (CV, tip, vizitator) — `CV_STATS_DEDUPE_MINUTES`. O eroare la înregistrare se raportează și nu strică pagina.
+- Redirecturile `/cv/{slug}` și limba dezactivată păstrează parametrii `utm_*`.
+- **Țara** doar dintr-un header pus de proxy/CDN (`CV_STATS_COUNTRY_HEADER`, ex. `CF-IPCountry`); fără bază GeoIP.
+- **Agregare zilnică**: `resume_view_daily` (per CV, zi, limbă: vizualizări, PDF, vizitatori), jobul `AggregateResumeViews` programat zilnic la 00:20 (prin coadă) și comanda `php artisan resume-views:aggregate`. Agregarea e idempotentă (recalculează de la ultima zi agregată); apoi se șterg rândurile brute mai vechi de 13 luni (`CV_STATS_RAW_RETENTION_DAYS=395`), agregatul rămâne.
+- **Pagina de statistici** `/stats` (`pages::stats.index`, doar persoane; link în meniul lateral, în lista de CV-uri pe fiecare CV și pe dashboard): filtre pe CV, limbă și perioadă (7/30/90 zile, în URL: `?cv=&lang=&range=`), carduri (vizualizări, vizitatori unici, descărcări PDF, total de la început + 7/30 zile), grafic pe zile (bare cu tooltip + tabel), surse utm (sursă, canal/campanie), referreri, limbi, vizualizări pe CV și țări (dacă există). Dashboard-ul persoanei arată totalul pe 30 de zile.
+- **Teste**: `tests/Feature/Stats/ResumeViewTrackingTest.php` (înregistrare, utm, referrer, fără IP, dedupe, hash zilnic, excluderi proprietar/admin/boți/prefetch, PDF separat, țară, redirecturi, eroare la înregistrare) și `StatsDashboardTest.php` (agregare, idempotență, retenție, programare, combinarea agregat + brut, filtre, acces, stări goale). E2E Playwright desktop + mobil: `qa/e2e-faza7.js` în fișierele proiectului.
+
+**Decizii în Faza 7:**
+- Statisticile au pagina lor (`/stats`); `/dashboard` rămâne pagina de bun venit, cu un card de rezumat.
+- Vizitele boților nu se salvează deloc (în loc de coloana `is_bot` din schița §3), ca tabelul să rămână mic.
+- Trimiterile pe email și rata de deschidere (cardurile din §9) se adaugă în Faza 8, odată cu `resume_sends`; `send_id` există deja în `resume_views`.
+
+**De știut pentru Faza 8:** `/t/{token}` redirecționează la `/{locale}/cv/{slug}?utm_...`; pentru a lega vizita de trimitere, dă `send_id` către `ViewRecorder::record()` (de ex. din sesiune sau din `utm_content`) și adaugă cheia străină pe `resume_views.send_id`.
+
+### Faza 8 – Trimitere CV pe email ✅ (livrată 2026-12-14)
 ```
 Implementează fluxul din docs/PLAN.md §8: formular (emailuri, subiect, mesaj, limbă, atașare PDF),
 rând resume_sends per destinatar cu tracking_token, job în coadă care trimite un Mailable,
@@ -561,13 +578,47 @@ obligatorie, 20 trimiteri/zi, fără duplicat în 24h, listă de dezabonare pent
 Istoric trimiteri în dashboard. Teste cu Mail::fake() și Queue::fake().
 ```
 
-### Faza 9 – Anunțuri companii (UI)
+**Livrat în Faza 8 (2026-12-14):**
+- **Formular** `/resumes/{id}/send` (`pages::resumes.send`, doar proprietarul; link „Trimite pe email” în lista de CV-uri): adrese separate prin virgulă, punct și virgulă sau rând nou (până la 10 deodată), subiect, mesaj opțional, limba CV-ului (dintre cele activate), „atașează PDF”. Istoricul trimiterilor acestui CV e pe aceeași pagină: destinatar, dată, status, prima deschidere, număr de deschideri.
+- **Model**: `resume_sends` (un rând per destinatar, `tracking_token` de 64 de caractere, `status` queued|sent|failed|suppressed) și `email_suppressions`. `resume_views.send_id` are acum cheie străină (`nullOnDelete`).
+- **Job** `SendResumeEmail` (coadă, 2 încercări): reverifică dezabonarea și vizibilitatea CV-ului înainte de trimitere. Mailable `ResumeSendMail`: `From` = adresa platformei, `Reply-To` = emailul persoanei, `List-Unsubscribe` semnat, PDF-ul doar cu datele vizibile vizitatorilor, textul în limba CV-ului.
+- **Tracking** `GET /t/{token}`: redirect la `/{locale}/cv/{slug}` cu `utm_source` (după `CV_UTM_SOURCE_MODE`: `domain` implicit, `token` sau `email`), `utm_medium=email`, `utm_campaign=cv_send`, `utm_content=token`. `PublicResumeController` leagă vizita de trimitere prin `utm_content` (`ResumeSend::idForToken`), deci fără token vizita rămâne nelegată.
+- **Limite**: verificarea emailului persoanei (middleware-ul `verified`), `CV_SEND_DAILY_LIMIT` (implicit 20 de adrese în 24 de ore), o adresă nu primește de la aceeași persoană un CV în 24 de ore (rând în coadă sau trimis), CV-urile private nu se trimit (linkul ar da 404).
+- **Dezabonare**: `GET /unsubscribe/{token}` semnat, confirmare prin `POST` (scanerele de email nu dezabonează singure). Adresa intră în `email_suppressions` și nu mai primește CV-uri de la nimeni pe platformă; trimiterile încă în coadă către ea devin „suppressed”.
+- **Teste**: `tests/Feature/Resumes/ResumeSendTest.php` (20 de teste: trimitere și joburi, email și PDF, validare, limite, duplicate, dezabonare, tracking și atribuirea vizitei). E2E Playwright desktop + mobil: `qa/e2e-faza8.js` (36 de pași, rulat local pe `php artisan serve` cu `MAIL_MAILER=log` și `QUEUE_CONNECTION=sync`).
+
+**Decizii și abateri în Faza 8:**
+- Istoricul trimiterilor e pe pagina CV-ului („Trimite pe email”), nu pe dashboard-ul de statistici; de acolo se ajunge la el din meniul CV-ului.
+- Dedupe-ul de 24 de ore e pe persoană și adresă (indiferent de CV), ca o companie să nu primească două CV-uri în aceeași zi.
+- Lotul e refuzat în întregime dacă o adresă e blocată, ca persoana să vadă exact ce a fost exclus.
+- Nu există pixel de deschidere: „deschiderea” înseamnă vizita paginii CV-ului prin linkul din email.
+
+### Faza 9 – Anunțuri companii (UI) ✅ (livrată 2026-12-14)
 ```
 Implementează job_posts din docs/PLAN.md §3 și §10: CRUD în panoul companiei cu câmpuri
 traductibile, statusuri draft/published/closed, expirare automată prin scheduler, listă
 publică /{locale}/jobs cu filtre (locație, remote, tip). Moderare de către admin.
 Teste pentru policies și pentru expirare.
 ```
+
+**Livrat în Faza 9 (2026-12-14):**
+- **Tabelul `job_posts`** (migrarea `2026_12_14_600000_create_job_posts_table.php`): `title` și `description` traductibile (`{ro, ru, en}`), `remote` (`onsite|hybrid|remote`), `employment_type`, salariu (min/max + monedă din `config/jobs.php`), `apply_url`/`apply_email`, `status` (`draft|published|closed|rejected`), `moderation_note`, `published_at`, `expires_at`, soft delete. `source` și `external_id` există deja (unic pe companie), pentru upsert-ul din Faza 10.
+- **Panoul companiei** `/company/jobs`: listă cu filtru de status, creare/editare la `/company/jobs/create` și `/company/jobs/{id}/edit` (tab-uri RO/RU/EN; româna e obligatorie), acțiuni Publică/Prelungește, Închide, Șterge, link la pagina publică. Salvarea ciornei nu publică nimic.
+- **Expirare**: publicarea setează `expires_at = acum + JOBS_EXPIRY_DAYS` (implicit 30). Comanda `jobs:expire` (programată orar în `routes/console.php`, prin cron pe shared hosting) trece anunțurile expirate în „închis”. Până atunci, listarea publică exclude deja anunțurile expirate.
+- **Moderare** `/admin/jobs`: filtru pe status, respingere cu motiv obligatoriu (compania îl vede în panou), restabilire ca ciornă, închidere. Un anunț respins nu poate fi republicat de companie până nu îl restabilește moderatorul.
+- **Pagini publice** `/{locale}/jobs` (filtre: locație, mod de lucru, tip de angajare, paginare) și `/{locale}/jobs/{id}` (descriere, cum candidezi, `hreflang`, JSON-LD `JobPosting`). Fără limba cerută, anunțul cade pe română, apoi pe orice traducere, cu o notă pe pagină.
+- **Home**: secțiunea „Ultimele anunțuri de angajare” (ultimele 6 publicate) și link în meniu. Link-uri „Anunțuri” în bara laterală (pentru companii și admin, plus pentru toți utilizatorii).
+- **Seeder demo**: două anunțuri publicate și o ciornă pentru „Demo Company” (`DemoJobPostSeeder`).
+- **Teste Pest**: `tests/Unit/JobPostPolicyTest.php`, `tests/Feature/Jobs/*` (CRUD și publicare din panou, pagini publice și filtre, expirare și programare, moderare).
+
+**Decizii și abateri în Faza 9:**
+- **Statusuri**: `draft`, `published`, `closed`, `rejected`, ca în plan. Nu există stare „în așteptare moderare”: anunțul publicat apare imediat, iar moderatorul îl poate respinge. Motivul: fără coadă de aprobare, companiile nu așteaptă o zi până apare un anunț.
+- **Cine gestionează anunțurile**: orice membru al companiei creează, editează, publică și închide. Ștergerea e doar pentru proprietari. Admin-ul moderează (respinge, restabilește, închide), dar nu editează anunțurile companiilor.
+- **Verificarea companiei nu blochează publicarea**; doar afișează badge-ul „Verificată” pe anunț.
+- **Ruta publică fără prefix** (`/jobs`, `/jobs/{id}`) redirecționează spre limba vizitatorului, ca la CV-uri.
+- **Filtrul de locație** e o căutare „conține” (fără coordonate sau distanță), suficientă pentru faza UI.
+- **Inputurile de salariu** cer moneda; intervalul trebuie să fie corect. Validarea e în `JobPostForm`, nu în `FormRequest`, pentru că formularul e Livewire.
+
 
 ### Faza 10 – API pentru companii + OpenAPI
 ```
@@ -588,6 +639,10 @@ din scheduler), suport APP_BASE_PATH în index.php, și un workflow GitHub Actio
 care produce o arhivă zip cu vendor/ și public/build/ incluse. Verifică că aplicația rulează
 cu SQLite fără Node instalat (într-un container php:8.6-apache simplu, ca simulare de hosting).
 ```
+
+**Adăugiri cerute în afara planului inițial (livrate cu administrarea):**
+- `/admin/notification-job`: jurnalul tuturor notificărilor și emailurilor expediate, cu tot conținutul (HTML în iframe sandbox), conținut criptat în baza de date, retenție `NOTIFICATION_LOG_RETENTION_DAYS` (implicit 90 de zile).
+- `/admin/settings`: variabilele platformei gestionate din UI. Fișierul este `./secrets/resume.env` (`SECRETS_ENV_FILE`). Valorile deja existente (mediu, `.env`, fișier) sunt blocate și mascate; din UI se completează doar cele lipsă sau goale, care apoi se scriu în fișier. Cheile de infrastructură (DB, APP_KEY, ADMIN_*) nu pot fi adăugate din UI.
 
 ### Faza 12 – GDPR, securitate, finisare open-source
 ```

@@ -4,8 +4,11 @@ namespace App\Http\Controllers;
 
 use App\Http\Requests\ResumeContactRequest;
 use App\Models\Resume;
+use App\Models\ResumeSend;
+use App\Models\ResumeView;
 use App\Notifications\ResumeContactMessage;
 use App\Resumes\ResumeRenderer;
+use App\Stats\ViewRecorder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
@@ -20,16 +23,21 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
  * - „public” și „link_only” se văd de oricine are linkul; „private” dă 404 (doar proprietarul și adminul îl văd).
  * - Datele ascunse nu ajung în HTML/PDF: ResumeViewModel primește setările de confidențialitate și le omite.
  * - Proprietarul vede implicit varianta pentru vizitatori; cu ?full=1 vede varianta completă.
+ * - Fiecare deschidere de către un vizitator (nu proprietarul sau adminul) se înregistrează în statistici (docs/PLAN.md §9).
  */
 class PublicResumeController extends Controller
 {
-    public function __construct(private readonly ResumeRenderer $renderer) {}
+    public function __construct(
+        private readonly ResumeRenderer $renderer,
+        private readonly ViewRecorder $views,
+    ) {}
 
-    public function redirect(string $slug): RedirectResponse
+    public function redirect(Request $request, string $slug): RedirectResponse
     {
         $resume = $this->find($slug);
 
-        return redirect()->route('resumes.public', ['locale' => $resume->default_locale, 'slug' => $resume->slug]);
+        // Parametrii utm_* (și ceilalți) se păstrează, ca vizita să fie atribuită sursei corecte.
+        return redirect()->route('resumes.public', ['locale' => $resume->default_locale, 'slug' => $resume->slug] + $this->trackingQuery($request));
     }
 
     public function show(Request $request, string $slug): Response|RedirectResponse
@@ -39,7 +47,7 @@ class PublicResumeController extends Controller
 
         $locale = App::getLocale();
         if ($resume->publicLocale($locale) !== $locale) {
-            return redirect()->route('resumes.public', ['locale' => $resume->default_locale, 'slug' => $resume->slug]);
+            return redirect()->route('resumes.public', ['locale' => $resume->default_locale, 'slug' => $resume->slug] + $this->trackingQuery($request));
         }
 
         $full = $canManage && $request->boolean('full');
@@ -56,6 +64,10 @@ class PublicResumeController extends Controller
             'indexable' => $indexable,
             'contactAvailable' => $this->contactAvailable($resume),
         ]);
+
+        if (! $canManage) {
+            $this->views->record($request, $resume, ResumeView::KIND_PAGE, $locale, $this->sendIdFor($request, $resume));
+        }
 
         return $this->privateHeaders($response, $indexable);
     }
@@ -79,6 +91,10 @@ class PublicResumeController extends Controller
             'Content-Disposition' => $disposition.'; filename="'.$this->renderer->fileName($cv).'"',
             'X-Content-Type-Options' => 'nosniff',
         ]);
+
+        if (! $canManage) {
+            $this->views->record($request, $resume, ResumeView::KIND_PDF, $locale, $this->sendIdFor($request, $resume));
+        }
 
         return $this->privateHeaders($response, $resume->isIndexable() && ! $full);
     }
@@ -144,6 +160,27 @@ class PublicResumeController extends Controller
         $user = $request->user();
 
         return $user !== null && Gate::forUser($user)->allows('view', $resume);
+    }
+
+    /**
+     * Deschiderea venită din emailul de trimitere (utm_content = tracking token, docs/PLAN.md §8) se leagă de trimitere.
+     */
+    private function sendIdFor(Request $request, Resume $resume): ?int
+    {
+        return ResumeSend::idForToken($resume, $request->query('utm_content'));
+    }
+
+    /**
+     * Parametrii utm_* din cerere, de păstrat la redirect.
+     *
+     * @return array<string, string>
+     */
+    private function trackingQuery(Request $request): array
+    {
+        return array_filter(
+            $request->only(['utm_source', 'utm_medium', 'utm_campaign', 'utm_content']),
+            fn ($value) => is_string($value) && $value !== '',
+        );
     }
 
     /**

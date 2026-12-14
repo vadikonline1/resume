@@ -2,8 +2,12 @@
 
 namespace App\Providers;
 
+use App\Models\ApiToken;
 use App\Models\User;
 use Carbon\CarbonImmutable;
+use Dedoc\Scramble\Scramble;
+use Dedoc\Scramble\Support\Generator\OpenApi;
+use Dedoc\Scramble\Support\Generator\SecurityScheme;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Date;
@@ -12,6 +16,7 @@ use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\ServiceProvider;
 use Illuminate\Validation\Rules\Password;
+use Laravel\Sanctum\Sanctum;
 
 class AppServiceProvider extends ServiceProvider
 {
@@ -32,6 +37,18 @@ class AppServiceProvider extends ServiceProvider
 
         Gate::define('admin', fn (User $user): bool => $user->isAdmin());
 
+        // Tokenurile companiilor au coloana company_id (docs/PLAN.md §4).
+        Sanctum::usePersonalAccessTokenModel(ApiToken::class);
+
+        // Documentația API e publică (/docs/api), ca să o poată citi integratorii fără cont.
+        Gate::define('viewScramble', fn (?User $user = null): bool => true);
+        Gate::define('viewApiDocs', fn (?User $user = null): bool => true);
+
+        // Tokenul Bearer din Sanctum apare în specificație (anunțurile publice nu cer token).
+        Scramble::afterOpenApiGenerated(function (OpenApi $openApi): void {
+            $openApi->secure(SecurityScheme::http('bearer'));
+        });
+
         $this->configureRateLimits();
     }
 
@@ -48,6 +65,17 @@ class AppServiceProvider extends ServiceProvider
 
         // PDF-ul public se generează la fiecare cerere (dompdf), deci îl limităm pe IP.
         RateLimiter::for('resume-pdf', fn (Request $request) => Limit::perMinute((int) config('resumes.public_pdf_per_minute', 20))->by((string) $request->ip()));
+
+        // API-ul companiilor: limita pe token (nu pe IP), după autentificare.
+        RateLimiter::for('api-company', function (Request $request) {
+            $token = $request->user()?->currentAccessToken();
+            $key = $token instanceof ApiToken ? 'token:'.$token->getKey() : 'ip:'.$request->ip();
+
+            return Limit::perMinute((int) config('api.rate_limit.company_per_minute'))->by('api-company:'.$key);
+        });
+
+        // Anunțurile publice din API: limita pe IP.
+        RateLimiter::for('api-public', fn (Request $request) => Limit::perMinute((int) config('api.rate_limit.public_per_minute'))->by('api-public:'.$request->ip()));
     }
 
     /**

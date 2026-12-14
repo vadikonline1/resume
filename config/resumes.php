@@ -28,6 +28,21 @@ return [
     'public_pdf_per_minute' => (int) env('CV_PUBLIC_PDF_PER_MINUTE', 20),
 
     /*
+    | Trimiterea CV-ului pe email (docs/PLAN.md §8).
+    | - daily_limit: câte adrese poate contacta o persoană în 24 de ore.
+    | - max_recipients: câte adrese într-o singură trimitere.
+    | - duplicate_hours: aceeași adresă nu primește de la aceeași persoană un CV în acest interval.
+    | - utm_source_mode: ce ajunge în utm_source pe linkul din email: domain (implicit, ex. firma.md), token sau email.
+    |   Adresa completă în URL ajunge în loguri și la analytics, de aceea implicitul e domeniul.
+    */
+    'send' => [
+        'daily_limit' => (int) env('CV_SEND_DAILY_LIMIT', 20),
+        'max_recipients' => 10,
+        'duplicate_hours' => 24,
+        'utm_source_mode' => env('CV_UTM_SOURCE_MODE', 'domain'),
+    ],
+
+    /*
     | Import din LinkedIn (arhiva ZIP) și PDF (docs/PLAN.md §10A).
     | Fișierul încărcat se șterge imediat după procesare; draftul expiră după `draft_ttl_hours`.
     */
@@ -74,6 +89,18 @@ return [
                 'url' => env('OLLAMA_URL') ?: 'http://localhost:11434',
             ],
         ],
+    ],
+
+    /*
+    | Statisticile CV-ului (docs/PLAN.md §9 și §12). Fără cookie-uri și fără IP brut.
+    | - dedupe_minutes: același vizitator (hash zilnic) pe același CV nu se numără din nou în acest interval.
+    | - raw_retention_days: rândurile brute se șterg după atâtea zile (implicit 13 luni); agregatul zilnic rămâne.
+    | - country_header: header opțional cu țara vizitatorului pus de proxy/CDN (ex. CF-IPCountry). Gol = fără țară.
+    */
+    'stats' => [
+        'dedupe_minutes' => (int) env('CV_STATS_DEDUPE_MINUTES', 30),
+        'raw_retention_days' => (int) env('CV_STATS_RAW_RETENTION_DAYS', 395),
+        'country_header' => env('CV_STATS_COUNTRY_HEADER'),
     ],
 
 ];

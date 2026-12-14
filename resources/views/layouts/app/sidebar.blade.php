@@ -18,12 +18,18 @@
                     <flux:sidebar.item icon="layout-grid" :href="route('dashboard')" :current="request()->routeIs('dashboard')" wire:navigate>
                         {{ __('Dashboard') }}
                     </flux:sidebar.item>
+                    <flux:sidebar.item icon="briefcase" :href="route('jobs.index', app()->getLocale())" :current="request()->routeIs('jobs.*')" data-test="nav-jobs">
+                        {{ __('Job postings') }}
+                    </flux:sidebar.item>
                 </flux:sidebar.group>
 
                 @if (auth()->user()->isPerson())
                     <flux:sidebar.group :heading="__('CV')" class="grid" data-test="nav-resumes">
                         <flux:sidebar.item icon="document-text" :href="route('resumes.index')" :current="request()->routeIs('resumes.*')" wire:navigate>
                             {{ __('My CVs') }}
+                        </flux:sidebar.item>
+                        <flux:sidebar.item icon="chart-bar" :href="route('stats')" :current="request()->routeIs('stats')" wire:navigate data-test="nav-stats">
+                            {{ __('Statistics') }}
                         </flux:sidebar.item>
                     </flux:sidebar.group>
                 @endif
@@ -35,6 +41,12 @@
                         </flux:sidebar.item>
                         <flux:sidebar.item icon="users" :href="route('company.members')" :current="request()->routeIs('company.members')" wire:navigate>
                             {{ __('Members') }}
+                        </flux:sidebar.item>
+                        <flux:sidebar.item icon="briefcase" :href="route('company.jobs')" :current="request()->routeIs('company.jobs*')" wire:navigate data-test="nav-company-jobs">
+                            {{ __('Job postings') }}
+                        </flux:sidebar.item>
+                        <flux:sidebar.item icon="key" :href="route('company.api-tokens')" :current="request()->routeIs('company.api-tokens')" wire:navigate data-test="nav-company-api">
+                            {{ __('API') }}
                         </flux:sidebar.item>
                     </flux:sidebar.group>
                 @endif
@@ -49,6 +61,15 @@
                         </flux:sidebar.item>
                         <flux:sidebar.item icon="building-office" :href="route('admin.companies')" :current="request()->routeIs('admin.companies', 'admin.companies.show')" wire:navigate>
                             {{ __('Companies') }}
+                        </flux:sidebar.item>
+                        <flux:sidebar.item icon="briefcase" :href="route('admin.jobs')" :current="request()->routeIs('admin.jobs')" wire:navigate data-test="nav-admin-jobs">
+                            {{ __('Job postings') }}
+                        </flux:sidebar.item>
+                        <flux:sidebar.item icon="envelope" :href="route('admin.notifications')" :current="request()->routeIs('admin.notifications', 'admin.notifications.show')" wire:navigate>
+                            {{ __('Notifications') }}
+                        </flux:sidebar.item>
+                        <flux:sidebar.item icon="cog-6-tooth" :href="route('admin.settings')" :current="request()->routeIs('admin.settings')" wire:navigate>
+                            {{ __('Settings') }}
                         </flux:sidebar.item>
                     </flux:sidebar.group>
                 @endcan

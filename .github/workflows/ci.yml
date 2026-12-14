@@ -37,6 +37,55 @@ jobs:
       - name: Larastan
         run: composer types:check
 
+  openapi:
+    name: OpenAPI up to date
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # v2
+        with:
+          php-version: '8.6'
+          extensions: intl, gd, zip, bcmath, pdo_sqlite, pdo_pgsql, pdo_mysql
+          tools: composer:v2
+          coverage: none
+
+      - name: Composer install
+        run: composer install --no-interaction --no-progress --prefer-dist
+
+      - name: Export OpenAPI document
+        run: |
+          cp .env.example .env
+          php artisan key:generate --ansi
+          touch database/database.sqlite
+          php artisan migrate --force --no-interaction
+          php artisan scramble:export --path=public/openapi.json
+
+      - name: Upload generated document
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: openapi-json
+          path: public/openapi.json
+          if-no-files-found: ignore
+
+      - name: Committed document matches the code
+        run: |
+          if [ -n "$(git status --porcelain -- public/openapi.json)" ]; then
+            echo "::error::public/openapi.json is out of date. Run: php artisan scramble:export --path=public/openapi.json and commit it (docs/api.md)."
+            git --no-pager diff --stat -- public/openapi.json || true
+            exit 1
+          fi
+
+      - name: Print generated document (for the committed copy)
+        if: failure()
+        run: |
+          echo "BEGIN_OPENAPI_B64"
+          base64 -w0 public/openapi.json | fold -w 200
+          echo "END_OPENAPI_B64"
+
   tests:
     name: Pest (PHP ${{ matrix.php }} · ${{ matrix.db }})
     runs-on: ubuntu-latest
@@ -139,7 +188,7 @@ jobs:
           code=$(curl -s -o /dev/null -w '%{http_code}' http://localhost:8004/dashboard)
           echo "/dashboard (guest) -> $code"
           test "$code" = "302"
-          docker compose exec -T app php artisan migrate:status
+          docker compose exec -T -u www-data app php artisan migrate:status
 
       - name: Containerized checks (make test)
         run: docker compose --profile tools run --rm --build test

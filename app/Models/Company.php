@@ -97,6 +97,14 @@ class Company extends Model
         return $this->hasMany(CompanyInvitation::class);
     }
 
+    /**
+     * @return HasMany<JobPost, $this>
+     */
+    public function jobPosts(): HasMany
+    {
+        return $this->hasMany(JobPost::class);
+    }
+
     public function isVerified(): bool
     {
         return $this->verified_at !== null;

@@ -48,6 +48,8 @@ x-app: &app
   environment: *app-env
   volumes:
     - storage:/var/www/html/storage
+    # Secretele gestionate din /admin/settings (./secrets/resume.env pe server)
+    - ./secrets:/var/www/html/secrets
   depends_on:
     db:
       condition: service_healthy

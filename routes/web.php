@@ -1,18 +1,27 @@
 <?php
 
 use App\Enums\Locale;
+use App\Http\Controllers\HomeController;
 use App\Http\Controllers\LocaleController;
+use App\Http\Controllers\PublicJobController;
 use App\Http\Controllers\PublicResumeController;
 use App\Http\Controllers\ResumePdfController;
 use App\Http\Controllers\ResumePhotoController;
+use App\Http\Controllers\ResumeSendController;
 use App\Http\Controllers\TwoFactorCodeController;
 use Illuminate\Support\Facades\Route;
 
 $locales = implode('|', Locale::values());
 
 // Pagini publice: fără prefix (limba detectată) și cu prefix /{locale}.
-Route::view('/', 'home')->name('home');
-Route::view('{locale}', 'home')->where('locale', $locales)->name('home.localized');
+Route::get('/', HomeController::class)->name('home');
+Route::get('{locale}', HomeController::class)->where('locale', $locales)->name('home.localized');
+
+// Anunțuri companii (docs/PLAN.md §4, §10): lista și pagina fiecărui anunț publicat.
+Route::get('jobs', [PublicJobController::class, 'redirect'])->name('jobs.redirect');
+Route::get('jobs/{job}', [PublicJobController::class, 'redirectShow'])->whereNumber('job');
+Route::get('{locale}/jobs', [PublicJobController::class, 'index'])->where('locale', $locales)->name('jobs.index');
+Route::get('{locale}/jobs/{job}', [PublicJobController::class, 'show'])->where(['locale' => $locales, 'job' => '[0-9]+'])->name('jobs.show');
 
 Route::get('locale/{lang}', LocaleController::class)
     ->where('lang', $locales)
@@ -27,6 +36,13 @@ Route::controller(PublicResumeController::class)->group(function () use ($locale
     Route::post('{locale}/cv/{slug}/contact', 'contact')->where('locale', $locales)->middleware('throttle:resume-contact')->name('resumes.public.contact');
 });
 
+// Linkurile din emailurile de trimitere (docs/PLAN.md §8): redirect cu utm_* și dezabonare semnată.
+Route::get('t/{token}', [ResumeSendController::class, 'track'])->where('token', '[A-Za-z0-9]{64}')->name('resumes.send.track');
+Route::middleware('signed')->controller(ResumeSendController::class)->group(function () {
+    Route::get('unsubscribe/{token}', 'unsubscribeForm')->where('token', '[A-Za-z0-9]{64}')->name('resumes.send.unsubscribe');
+    Route::post('unsubscribe/{token}', 'unsubscribe')->where('token', '[A-Za-z0-9]{64}')->name('resumes.send.unsubscribe.confirm');
+});
+
 Route::middleware(['auth', 'verified'])->group(function () {
     Route::view('dashboard', 'dashboard')->name('dashboard');
 
@@ -38,7 +54,11 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::livewire('{resume}/edit', 'pages::resumes.edit')->name('resumes.edit');
         Route::livewire('{resume}/privacy', 'pages::resumes.privacy')->name('resumes.privacy');
         Route::livewire('{resume}/translate', 'pages::resumes.translate')->name('resumes.translate');
+        Route::livewire('{resume}/send', 'pages::resumes.send')->name('resumes.send');
     });
+    // Statisticile CV-urilor (docs/PLAN.md §9)
+    Route::livewire('stats', 'pages::stats.index')->middleware('role:person')->name('stats');
+
     Route::get('resumes/{resume}/photo', ResumePhotoController::class)->name('resumes.photo');
     Route::get('resumes/{resume}/pdf', ResumePdfController::class)->name('resumes.pdf');
 
@@ -46,6 +66,10 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::middleware('role:company')->prefix('company')->group(function () {
         Route::livewire('/', 'pages::company.profile')->name('company.profile');
         Route::livewire('members', 'pages::company.members')->name('company.members');
+        Route::livewire('jobs', 'pages::company.jobs.index')->name('company.jobs');
+        Route::livewire('jobs/create', 'pages::company.jobs.form')->name('company.jobs.create');
+        Route::livewire('jobs/{job}/edit', 'pages::company.jobs.form')->name('company.jobs.edit');
+        Route::livewire('api-tokens', 'pages::company.api-tokens')->name('company.api-tokens');
     });
 
     // Administrare
@@ -54,6 +78,10 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::livewire('users', 'pages::admin.users')->name('admin.users');
         Route::livewire('companies', 'pages::admin.companies')->name('admin.companies');
         Route::livewire('companies/{company}', 'pages::admin.company')->name('admin.companies.show');
+        Route::livewire('jobs', 'pages::admin.jobs')->name('admin.jobs');
+        Route::livewire('notification-job', 'pages::admin.notifications')->name('admin.notifications');
+        Route::livewire('notification-job/{log}', 'pages::admin.notification')->name('admin.notifications.show');
+        Route::livewire('settings', 'pages::admin.settings')->name('admin.settings');
     });
 });
 

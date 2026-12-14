@@ -8,6 +8,24 @@ set -e
 cd /var/www/html
 rm -f /tmp/app-ready
 
+# Containerul pornește ca root doar ca să repare permisiunile volumelor (storage, ./secrets montat
+# din host); comenzile aplicației rulează ca www-data. php-fpm rămâne master root, iar workerii www-data.
+as_app() {
+    if [ "$(id -u)" = "0" ]; then
+        php /usr/local/bin/run-as-www.php "$@"
+    else
+        "$@"
+    fi
+}
+
+if [ "$(id -u)" = "0" ]; then
+    mkdir -p secrets storage/app/public storage/framework/cache/data storage/framework/sessions \
+        storage/framework/views storage/logs
+    chown www-data:www-data secrets storage storage/app storage/framework storage/framework/* storage/logs
+    chmod 700 secrets
+    [ -f secrets/resume.env ] && chown www-data:www-data secrets/resume.env && chmod 600 secrets/resume.env
+fi
+
 KEY_FILE=storage/app/.app_key
 if [ -z "$APP_KEY" ]; then
     if [ ! -s "$KEY_FILE" ]; then
@@ -15,6 +33,7 @@ if [ -z "$APP_KEY" ]; then
             echo "[entrypoint] APP_KEY lipsește: generez o cheie nouă în $KEY_FILE"
             php -r 'echo "base64:".base64_encode(random_bytes(32));' > "$KEY_FILE"
             chmod 600 "$KEY_FILE"
+            [ "$(id -u)" = "0" ] && chown www-data:www-data "$KEY_FILE"
         else
             echo "[entrypoint] aștept APP_KEY generat de serviciul app..."
             i=0
@@ -48,13 +67,25 @@ elif [ -n "$DB_DATABASE" ] && [ ! -f "$DB_DATABASE" ]; then
 fi
 
 if [ "${APP_ENV:-production}" = "production" ]; then
-    php artisan optimize --no-interaction >/dev/null
+    # Fără config:cache: valorile din ./secrets/resume.env (completate din /admin/settings)
+    # trebuie să se vadă imediat, fără repornire.
+    as_app php artisan config:clear --no-interaction >/dev/null
+    as_app php artisan route:cache --no-interaction >/dev/null
+    as_app php artisan view:cache --no-interaction >/dev/null
+    as_app php artisan event:cache --no-interaction >/dev/null
 fi
 
 if [ "${RUN_MIGRATIONS:-false}" = "true" ]; then
-    php artisan migrate --force --no-interaction
-    php artisan app:ensure-admin --no-interaction
+    as_app php artisan migrate --force --no-interaction
+    as_app php artisan app:ensure-admin --no-interaction
 fi
 
 touch /tmp/app-ready
+
+if [ "$1" = "php-fpm" ]; then
+    exec "$@"
+fi
+if [ "$(id -u)" = "0" ]; then
+    exec php /usr/local/bin/run-as-www.php "$@"
+fi
 exec "$@"
