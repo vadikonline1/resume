@@ -1,6 +1,7 @@
 <?php
 
 use App\Jobs\AggregateResumeViews;
+use App\Models\ApiRequestLog;
 use App\Models\NotificationLog;
 use App\Models\ResumeImport;
 use Illuminate\Foundation\Inspiring;
@@ -23,3 +24,6 @@ Schedule::job(new AggregateResumeViews)->dailyAt('00:20')->name('aggregate-resum
 
 // Anunțurile companiilor (docs/PLAN.md §10): după termen, anunțul publicat se închide automat.
 Schedule::command('jobs:expire')->hourly();
+
+// Jurnalul cererilor API (docs/PLAN.md §4): intrările mai vechi decât API_LOG_RETENTION_DAYS (implicit 30).
+Schedule::command('model:prune', ['--model' => [ApiRequestLog::class]])->daily();

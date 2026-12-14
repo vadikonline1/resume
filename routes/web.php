@@ -68,6 +68,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::livewire('jobs', 'pages::company.jobs.index')->name('company.jobs');
         Route::livewire('jobs/create', 'pages::company.jobs.form')->name('company.jobs.create');
         Route::livewire('jobs/{job}/edit', 'pages::company.jobs.form')->name('company.jobs.edit');
+        Route::livewire('api-tokens', 'pages::company.api-tokens')->name('company.api-tokens');
     });
 
     // Administrare

@@ -45,6 +45,9 @@
                         <flux:sidebar.item icon="briefcase" :href="route('company.jobs')" :current="request()->routeIs('company.jobs*')" wire:navigate data-test="nav-company-jobs">
                             {{ __('Job postings') }}
                         </flux:sidebar.item>
+                        <flux:sidebar.item icon="key" :href="route('company.api-tokens')" :current="request()->routeIs('company.api-tokens')" wire:navigate data-test="nav-company-api">
+                            {{ __('API') }}
+                        </flux:sidebar.item>
                     </flux:sidebar.group>
                 @endif
 

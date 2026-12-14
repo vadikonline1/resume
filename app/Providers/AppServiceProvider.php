@@ -2,6 +2,7 @@
 
 namespace App\Providers;
 
+use App\Models\ApiToken;
 use App\Models\User;
 use Carbon\CarbonImmutable;
 use Illuminate\Cache\RateLimiting\Limit;
@@ -12,6 +13,7 @@ use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\ServiceProvider;
 use Illuminate\Validation\Rules\Password;
+use Laravel\Sanctum\Sanctum;
 
 class AppServiceProvider extends ServiceProvider
 {
@@ -32,6 +34,12 @@ class AppServiceProvider extends ServiceProvider
 
         Gate::define('admin', fn (User $user): bool => $user->isAdmin());
 
+        // Tokenurile companiilor au coloana company_id (docs/PLAN.md §4).
+        Sanctum::usePersonalAccessTokenModel(ApiToken::class);
+
+        // Documentația API e publică (/docs/api), ca să o poată citi integratorii fără cont.
+        Gate::define('viewScramble', fn (?User $user = null): bool => true);
+
         $this->configureRateLimits();
     }
 
@@ -48,6 +56,13 @@ class AppServiceProvider extends ServiceProvider
 
         // PDF-ul public se generează la fiecare cerere (dompdf), deci îl limităm pe IP.
         RateLimiter::for('resume-pdf', fn (Request $request) => Limit::perMinute((int) config('resumes.public_pdf_per_minute', 20))->by((string) $request->ip()));
+
+        // API-ul companiilor: limita pe token (nu pe IP), după autentificare.
+        RateLimiter::for('api-company', fn (Request $request) => Limit::perMinute((int) config('api.rate_limit.company_per_minute'))
+            ->by('api-token:'.($request->user()?->currentAccessToken()?->getKey() ?? $request->ip())));
+
+        // Anunțurile publice din API: limita pe IP.
+        RateLimiter::for('api-public', fn (Request $request) => Limit::perMinute((int) config('api.rate_limit.public_per_minute'))->by('api-public:'.$request->ip()));
     }
 
     /**

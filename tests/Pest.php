@@ -59,3 +59,24 @@ function draftSection(array $draft, string $type): ?array
 
     return null;
 }
+
+/**
+ * Token API pentru o companie (Faza 10). Tokenul e legat de companie, ca în Livewire-ul de tokenuri.
+ *
+ * @param  list<string>  $abilities
+ */
+function companyApiToken(\App\Models\User $user, \App\Models\Company $company, array $abilities = ['jobs:read', 'jobs:write']): string
+{
+    $created = $user->createToken('test', $abilities);
+    $created->accessToken->forceFill(['company_id' => $company->id])->save();
+
+    return $created->plainTextToken;
+}
+
+/**
+ * @return array<string, string>
+ */
+function apiAuth(string $plainToken): array
+{
+    return ['Authorization' => 'Bearer '.$plainToken, 'Accept' => 'application/json'];
+}

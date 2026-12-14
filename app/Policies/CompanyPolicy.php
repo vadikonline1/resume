@@ -35,6 +35,14 @@ class CompanyPolicy
         return $user->isAdmin() || $user->ownsCompany($company);
     }
 
+    /**
+     * Tokenurile API ale companiei (creare, listare, revocare) sunt doar pentru proprietari.
+     */
+    public function manageApiTokens(User $user, Company $company): bool
+    {
+        return $user->ownsCompany($company);
+    }
+
     public function verify(User $user, Company $company): bool
     {
         return $user->isAdmin();

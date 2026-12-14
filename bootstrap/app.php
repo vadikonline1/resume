@@ -1,7 +1,10 @@
 <?php
 
+use App\Http\Middleware\EnsureApiTokenIsActive;
 use App\Http\Middleware\EnsureUserHasRole;
 use App\Http\Middleware\EnsureUserIsNotSuspended;
+use App\Http\Middleware\ForceJsonResponse;
+use App\Http\Middleware\LogApiRequest;
 use App\Http\Middleware\SetLocale;
 use App\Support\SecretsEnvironment;
 use Illuminate\Foundation\Application;
@@ -13,6 +16,7 @@ use Illuminate\Http\Request;
 $app = Application::configure(basePath: dirname(__DIR__))
     ->withRouting(
         web: __DIR__.'/../routes/web.php',
+        api: __DIR__.'/../routes/api.php',
         commands: __DIR__.'/../routes/console.php',
         health: '/up',
     )
@@ -22,8 +26,15 @@ $app = Application::configure(basePath: dirname(__DIR__))
             EnsureUserIsNotSuspended::class,
         ]);
 
+        // API-ul companiilor (docs/PLAN.md §4): JSON mereu, jurnal al cererilor, token legat de companie.
+        $middleware->api(prepend: [
+            ForceJsonResponse::class,
+            LogApiRequest::class,
+        ]);
+
         $middleware->alias([
             'role' => EnsureUserHasRole::class,
+            'api.company' => EnsureApiTokenIsActive::class,
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
