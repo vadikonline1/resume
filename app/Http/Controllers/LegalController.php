@@ -4,7 +4,6 @@ namespace App\Http\Controllers;
 
 use App\Enums\Locale;
 use Illuminate\Contracts\View\View;
-use Illuminate\Http\Request;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Str;
 
@@ -17,14 +16,15 @@ use Illuminate\Support\Str;
  */
 class LegalController extends Controller
 {
-    public function privacy(Request $request): View
+    // Limba vine din SetLocale (prefixul /{locale}); acel middleware scoate parametrul din rută.
+    public function privacy(): View
     {
-        return $this->show((string) $request->route('locale'), 'privacy');
+        return $this->show(app()->getLocale(), 'privacy');
     }
 
-    public function terms(Request $request): View
+    public function terms(): View
     {
-        return $this->show((string) $request->route('locale'), 'terms');
+        return $this->show(app()->getLocale(), 'terms');
     }
 
     private function show(string $locale, string $document): View
