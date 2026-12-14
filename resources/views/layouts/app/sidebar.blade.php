@@ -25,6 +25,9 @@
                         <flux:sidebar.item icon="document-text" :href="route('resumes.index')" :current="request()->routeIs('resumes.*')" wire:navigate>
                             {{ __('My CVs') }}
                         </flux:sidebar.item>
+                        <flux:sidebar.item icon="chart-bar" :href="route('stats')" :current="request()->routeIs('stats')" wire:navigate data-test="nav-stats">
+                            {{ __('Statistics') }}
+                        </flux:sidebar.item>
                     </flux:sidebar.group>
                 @endif
 

@@ -76,4 +76,16 @@ return [
         ],
     ],
 
+    /*
+    | Statisticile CV-ului (docs/PLAN.md §9 și §12). Fără cookie-uri și fără IP brut.
+    | - dedupe_minutes: același vizitator (hash zilnic) pe același CV nu se numără din nou în acest interval.
+    | - raw_retention_days: rândurile brute se șterg după atâtea zile (implicit 13 luni); agregatul zilnic rămâne.
+    | - country_header: header opțional cu țara vizitatorului pus de proxy/CDN (ex. CF-IPCountry). Gol = fără țară.
+    */
+    'stats' => [
+        'dedupe_minutes' => (int) env('CV_STATS_DEDUPE_MINUTES', 30),
+        'raw_retention_days' => (int) env('CV_STATS_RAW_RETENTION_DAYS', 395),
+        'country_header' => env('CV_STATS_COUNTRY_HEADER'),
+    ],
+
 ];
