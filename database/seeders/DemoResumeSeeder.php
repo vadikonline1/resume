@@ -10,7 +10,7 @@ use App\Models\User;
 use Illuminate\Database\Seeder;
 
 /**
- * Un CV demo (RO + EN) pentru contul de candidat, ca editorul să aibă conținut de la început.
+ * Un CV demo (RO + EN + RU) pentru contul de candidat, ca editorul să aibă conținut de la început.
  */
 class DemoResumeSeeder extends Seeder
 {
@@ -19,13 +19,13 @@ class DemoResumeSeeder extends Seeder
         $resume = Resume::factory()->for($user)->create([
             'title' => 'CV Developer',
             'default_locale' => 'ro',
-            'enabled_locales' => ['ro', 'en'],
+            'enabled_locales' => ['ro', 'en', 'ru'],
         ]);
 
         $resume->personal()->create([
             'first_name' => 'Test',
             'last_name' => 'User',
-            'headline' => ['ro' => 'Dezvoltator PHP / Laravel', 'en' => 'PHP / Laravel developer'],
+            'headline' => ['ro' => 'Dezvoltator PHP / Laravel', 'en' => 'PHP / Laravel developer', 'ru' => 'Разработчик PHP / Laravel'],
             'email' => $user->email,
             'phone' => '+373 69 000 000',
             'city' => 'Chișinău',
@@ -44,35 +44,37 @@ class DemoResumeSeeder extends Seeder
             'description' => [
                 'ro' => 'Dezvoltator web cu experiență în Laravel, PostgreSQL și Docker.',
                 'en' => 'Web developer experienced with Laravel, PostgreSQL and Docker.',
+                'ru' => 'Веб-разработчик с опытом работы с Laravel, PostgreSQL и Docker.',
             ],
         ]);
 
         $this->item($experience, [
-            'title' => ['ro' => 'Dezvoltator backend', 'en' => 'Backend developer'],
+            'title' => ['ro' => 'Dezvoltator backend', 'en' => 'Backend developer', 'ru' => 'Backend-разработчик'],
             'subtitle' => ['ro' => 'Demo Company SRL', 'en' => 'Demo Company SRL'],
-            'location' => ['ro' => 'Chișinău, Moldova', 'en' => 'Chisinau, Moldova'],
+            'location' => ['ro' => 'Chișinău, Moldova', 'en' => 'Chisinau, Moldova', 'ru' => 'Кишинёв, Молдова'],
             'description' => [
                 'ro' => "API-uri REST pentru sisteme de vânzări.\nMigrare la Laravel 13.",
                 'en' => "REST APIs for sales systems.\nUpgrade to Laravel 13.",
+                'ru' => "REST API для систем продаж.\nПереход на Laravel 13.",
             ],
             'start_date' => '2021-03-01',
             'is_current' => true,
         ]);
 
         $this->item($education, [
-            'title' => ['ro' => 'Licență în informatică', 'en' => 'Bachelor in computer science'],
-            'subtitle' => ['ro' => 'Universitatea Tehnică a Moldovei', 'en' => 'Technical University of Moldova'],
+            'title' => ['ro' => 'Licență în informatică', 'en' => 'Bachelor in computer science', 'ru' => 'Бакалавр информатики'],
+            'subtitle' => ['ro' => 'Universitatea Tehnică a Moldovei', 'en' => 'Technical University of Moldova', 'ru' => 'Технический университет Молдовы'],
             'start_date' => '2016-09-01',
             'end_date' => '2020-06-01',
         ]);
 
         $this->item($languages, [
-            'title' => ['ro' => 'Română', 'en' => 'Romanian'],
+            'title' => ['ro' => 'Română', 'en' => 'Romanian', 'ru' => 'Румынский'],
             'meta' => ['native' => true],
         ]);
 
         $this->item($languages, [
-            'title' => ['ro' => 'Engleză', 'en' => 'English'],
+            'title' => ['ro' => 'Engleză', 'en' => 'English', 'ru' => 'Английский'],
             'meta' => ['cefr' => ['listening' => 'C1', 'reading' => 'C1', 'spoken_interaction' => 'B2', 'spoken_production' => 'B2', 'writing' => 'B2']],
         ]);
 

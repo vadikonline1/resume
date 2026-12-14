@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Enums\Locale;
 use App\Enums\ResumeSectionType;
+use App\Resumes\ResumeTemplates;
 use Carbon\CarbonImmutable;
 use Database\Factories\ResumeFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
@@ -24,6 +25,7 @@ use Illuminate\Support\Str;
  * @property string $title
  * @property string $slug
  * @property string $template_key
+ * @property string|null $template_color
  * @property string $default_locale
  * @property list<string> $enabled_locales
  * @property bool $is_published
@@ -37,7 +39,7 @@ use Illuminate\Support\Str;
  * @property-read ResumePersonal|null $personal
  * @property-read Collection<int, ResumeSection> $sections
  */
-#[Fillable(['title', 'slug', 'template_key', 'default_locale', 'enabled_locales', 'privacy'])]
+#[Fillable(['title', 'slug', 'template_key', 'template_color', 'default_locale', 'enabled_locales', 'privacy'])]
 class Resume extends Model
 {
     /** @use HasFactory<ResumeFactory> */
@@ -51,7 +53,7 @@ class Resume extends Model
             $resume->default_locale = $resume->default_locale ?: Locale::default()->value;
             $resume->enabled_locales = $resume->enabled_locales ?: [$resume->default_locale];
             $resume->privacy = array_merge(static::defaultPrivacy(), $resume->privacy ?? []);
-            $resume->template_key = $resume->template_key ?: 'europass';
+            $resume->template_key = $resume->template_key ?: ResumeTemplates::default();
 
             if (blank($resume->slug)) {
                 $resume->slug = static::uniqueSlug($resume->user->name ?? $resume->title);

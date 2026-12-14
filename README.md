@@ -11,6 +11,7 @@ Platformă în care fiecare persoană își gestionează CV-ul (în stil Europas
 - **PostgreSQL 18** (implicit în Docker); merg și MySQL/MariaDB și SQLite
 - **Livewire 4** + Flux UI + Tailwind CSS 4 (build cu Vite)
 - Autentificare: starter kit-ul oficial Laravel Livewire (Fortify)
+- CV-uri: 5 șabloane (Europass, Classic, Modern, Minimal, Creative) și export PDF cu **dompdf** (PHP pur, fără Chrome/Node; fonturi DejaVu cu diacritice românești și chirilice)
 - Cozi, cache și sesiuni pe driverul `database` (merge la fel pe Docker, IIS și shared hosting)
 - Teste: **Pest**, stil: **Pint**, analiză statică: **Larastan** (nivel 7)
 

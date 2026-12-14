@@ -10,6 +10,7 @@ use App\Models\Resume;
 use App\Models\ResumeItem;
 use App\Models\ResumePersonal;
 use App\Models\ResumeSection;
+use App\Resumes\ResumeTemplates;
 use App\Support\ResumePhotoProcessor;
 use Flux\Flux;
 use Illuminate\Support\Facades\DB;
@@ -149,6 +150,29 @@ new class extends Component {
 
         Flux::modal('resume-settings')->close();
         Flux::toast(variant: 'success', text: __('Settings saved.'));
+    }
+
+    // ---- Șablon ----
+
+    public function chooseTemplate(string $key): void
+    {
+        abort_unless(ResumeTemplates::exists($key), 422);
+
+        $resume = $this->resume;
+        $resume->update([
+            'template_key' => $key,
+            'template_color' => ResumeTemplates::color($key, $resume->template_color),
+        ]);
+        $this->refreshResume();
+    }
+
+    public function chooseColor(string $color): void
+    {
+        $resume = $this->resume;
+        abort_unless(in_array($color, ResumeTemplates::colors($resume->template_key), true), 422);
+
+        $resume->update(['template_color' => $color]);
+        $this->refreshResume();
     }
 
     // ---- Date personale și fotografie ----
@@ -586,12 +610,43 @@ new class extends Component {
 
         {{-- Previzualizare live --}}
         <div class="min-w-0 xl:sticky xl:top-6 xl:self-start">
+            @php($renderer = app(\App\Resumes\ResumeRenderer::class))
+            @php($cv = $renderer->viewModel($resume, $editLocale))
+            @php($templateColors = \App\Resumes\ResumeTemplates::colors($cv->template))
+            <div class="mb-4 rounded-xl border border-zinc-200 p-4 dark:border-zinc-700" data-test="template-picker">
+                <div class="mb-3 flex flex-wrap items-center justify-between gap-2">
+                    <flux:heading>{{ __('Template') }}</flux:heading>
+                    <flux:button size="sm" variant="primary" icon="arrow-down-tray" :href="route('resumes.pdf', ['resume' => $resume, 'lang' => $editLocale])" data-test="download-pdf">
+                        {{ __('Download PDF') }}
+                    </flux:button>
+                </div>
+                <div class="grid grid-cols-3 gap-2 sm:grid-cols-5" role="radiogroup" aria-label="{{ __('Template') }}">
+                    @foreach (\App\Resumes\ResumeTemplates::all() as $key => $template)
+                        @php($selected = $cv->template === $key)
+                        <button type="button" role="radio" aria-checked="{{ $selected ? 'true' : 'false' }}" wire:click="chooseTemplate('{{ $key }}')" title="{{ __($template['description']) }}" data-test="template-{{ $key }}"
+                            @class(['min-w-0 rounded-lg border-2 p-1 text-center transition focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500', 'border-blue-600 bg-blue-50 dark:bg-blue-950' => $selected, 'border-zinc-200 hover:border-zinc-400 dark:border-zinc-700' => ! $selected])>
+                            <img src="{{ asset($template['preview']) }}" alt="" class="aspect-[210/297] w-full rounded border border-zinc-100 bg-white" loading="lazy">
+                            <span class="mt-1 block truncate text-xs font-medium">{{ __($template['name']) }}</span>
+                        </button>
+                    @endforeach
+                </div>
+                @if ($templateColors)
+                    <div class="mt-3 flex flex-wrap items-center gap-2" data-test="template-colors">
+                        <flux:text size="sm">{{ __('Accent color') }}:</flux:text>
+                        @foreach ($templateColors as $color)
+                            <button type="button" wire:click="chooseColor('{{ $color }}')" aria-label="{{ __('Accent color') }} {{ $color }}" aria-pressed="{{ $cv->accent === $color ? 'true' : 'false' }}" data-test="template-color"
+                                style="background: {{ $color }}"
+                                @class(['size-7 rounded-full border-2 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500', 'border-zinc-900 ring-2 ring-offset-1 ring-zinc-900 dark:border-white dark:ring-white' => $cv->accent === $color, 'border-white dark:border-zinc-800' => $cv->accent !== $color])></button>
+                        @endforeach
+                    </div>
+                @endif
+            </div>
             <div class="mb-2 flex items-center justify-between">
                 <flux:heading>{{ __('Preview') }}</flux:heading>
                 <flux:text size="sm">{{ \App\Enums\Locale::from($editLocale)->nativeName() }}</flux:text>
             </div>
             <div class="max-h-[80vh] overflow-y-auto rounded-xl border border-zinc-200 bg-white text-zinc-900 shadow-sm dark:border-zinc-700" data-test="resume-preview">
-                @include('resumes.preview', ['resume' => $resume, 'locale' => $editLocale])
+                {!! $renderer->html($cv, $resume->photo_path ? route('resumes.photo', ['resume' => $resume, 'v' => substr(md5($resume->photo_path), 0, 8)]) : null) !!}
             </div>
         </div>
     </div>

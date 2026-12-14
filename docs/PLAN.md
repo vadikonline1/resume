@@ -2,9 +2,9 @@
 
 > Document de lucru. Îl modificăm pe parcurs și construim proiectul fază cu fază după el.
 > Fiecare fază are: scop, ce livrăm, și un **prompt gata de copiat** pentru Claude Code.
-> Ultima actualizare: 2026-12-14 (Fazele 1–3A livrate; import LinkedIn/PDF cu AI + fallback; admin global din .env).
+> Ultima actualizare: 2026-12-14 (Fazele 1–4 livrate; 5 șabloane CV + export PDF cu chirilice).
 
-**Stare faze:** ✅ Faza 1 · ✅ Faza 2 · ✅ Faza 3 · ✅ Faza 3A · ⏳ Fazele 4–12
+**Stare faze:** ✅ Faza 1 · ✅ Faza 2 · ✅ Faza 3 · ✅ Faza 3A · ✅ Faza 4 · ⏳ Fazele 5–12
 
 ---
 
@@ -374,7 +374,7 @@ lang/{ro,ru,en}.json pentru tot textul UI existent. La înregistrare utilizatoru
 - **Un utilizator face parte din cel mult o companie** (tabela pivot permite mai multe; restricția e în invitații și la crearea profilului). Se poate relaxa mai târziu cu un „switch” de companie.
 - **Logo-ul companiei** (`logo_path`) există în tabel, dar upload-ul vine odată cu prelucrarea imaginilor (Faza 5/12: redimensionare, fără EXIF).
 - `config('app.default_locale')` ține limba implicită, pentru că `App::setLocale()` suprascrie `app.locale` în timpul cererii.
-- Fontul Instrument Sans nu are chirilice; în rusă se folosește fontul de rezervă al sistemului (rămâne de ales un font cu chirilice în Faza 4).
+- Fontul Instrument Sans nu are chirilice; în rusă se folosește fontul de rezervă al sistemului (rezolvat în Faza 4: Noto Sans cu subsetul chirilic e fontul de rezervă al interfeței).
 
 ### Faza 3 – Model CV + constructor ✅ (livrată 2026-12-14)
 ```
@@ -458,7 +458,7 @@ pentru cazurile de eroare și pentru policies.
 - Importul creează CV-uri cu `privacy` implicit (privat); Faza 5 nu are nimic special de făcut.
 - Dacă Faza 6 adaugă „ascunde netradus”, CV-urile completate dintr-un import în altă limbă au elemente doar în limba importului.
 
-### Faza 4 – Cele 5 șabloane + PDF
+### Faza 4 – Cele 5 șabloane + PDF ✅ (livrată 2026-12-14)
 ```
 Creează sistemul de șabloane din docs/PLAN.md §5: config/resume_templates.php și
 resources/views/templates/{europass,classic,modern,minimal,creative}/{show,pdf}.blade.php.
@@ -467,6 +467,28 @@ Export PDF cu barryvdh/laravel-dompdf (fonturi cu suport chirilic pentru RU, ex.
 Selector de șablon cu miniaturi în editor. Teste: fiecare șablon randează HTML și PDF
 fără erori pentru un CV demo în toate cele 3 limbi.
 ```
+
+**Livrat în Faza 4 (2026-12-14):**
+- **Șabloane** `europass`, `classic`, `modern`, `minimal`, `creative` în `resources/views/templates/{cheie}/{show,pdf}.blade.php`, plus `templates/_partials/` (corpul secțiunilor comun: perioadă în stânga sau pe rândul titlului, grila CEFR sau limbi pe o linie, etichete pentru competențe; documentul PDF comun). Registrul în `config/resume_templates.php` (nume, descriere, miniatură `public/images/templates/{cheie}.svg`, culori de accent permise, `page_band` opțional) citit prin `App\Resumes\ResumeTemplates`.
+- **`App\Resumes\ResumeViewModel`**: datele CV-ului într-o singură limbă, gata de afișat: antet, contacte (cu etichete), linkuri doar http(s), secțiuni vizibile și nevide, elemente cu fallback pe limba principală, nivelul CEFR rezumat („B2–C1”). Primește opțional setările de confidențialitate din §6: câmpurile ascunse (email, telefon, adresă, data nașterii, fotografia) nu intră deloc în obiect, iar `show_last_name=false` lasă doar inițiala. Fără setări = vederea proprietarului (date complete).
+- **`App\Resumes\ResumeRenderer`**: `viewModel()`, `html($cv, $photoUrl)`, `pdf($cv)`, `fileName($cv)`. Etichetele se traduc în limba CV-ului (limba aplicației se schimbă doar pe durata randării și se restabilește). PDF-ul folosește `barryvdh/laravel-dompdf` ^3.1 (A4, fără acces la rețea, fără PHP/JS în HTML), fotografia inline ca data URI.
+- **Fonturi**: în PDF DejaVu Sans / DejaVu Serif (incluse în dompdf; diacritice românești ș/ț și chirilice verificate în teste prin extragerea textului din PDF). Pe web Noto Sans / Noto Serif din `@fontsource` (subseturi latin, latin-ext, cyrillic) prin pluginul de fonturi din `vite.config.js`; Noto Sans e și fontul de rezervă al interfeței pentru rusă, iar Instrument Sans primește și subsetul latin-ext.
+- **Coloană nouă** `resumes.template_color` (migrarea `2026_12_14_200000`): doar culorile din config; la schimbarea șablonului se păstrează culoarea dacă e permisă, altfel prima din listă (sau `null` pentru șabloanele fără culoare).
+- **Editor**: card „Șablon” deasupra previzualizării, cu cele 5 miniaturi (radiogroup accesibil), culorile de accent pentru Modern și Creative, butonul **„Descarcă PDF”** (în limba de editare). Previzualizarea folosește acum șablonul ales; `resources/views/resumes/preview.blade.php` a fost șters.
+- **Rută** `GET /resumes/{id}/pdf?lang=ro|ru|en[&inline=1]` (`ResumePdfController`, policy `view`: proprietarul și adminul). O limbă neactivată cade pe limba principală. Numele fișierului: `nume-prenume-cv-{limba}.pdf`.
+- **Seeder**: CV-ul demo are acum și rusa (RO + EN + RU).
+- **Teste**: `tests/Feature/Resumes/ResumeTemplatesTest.php` (fiecare șablon × fiecare limbă în HTML și PDF, diacritice, fotografie, secțiuni ascunse, escaping/XSS, confidențialitate în HTML și PDF, culori, limba restabilită, descărcare și acces, selectorul din editor); 211 teste în total. E2E Playwright desktop + mobil: `qa/e2e-faza4.js` în fișierele proiectului (54 de pași).
+
+**Decizii și abateri în Faza 4:**
+- dompdf nu împarte pe pagini un rând de tabel mai înalt decât pagina (rezultă pagini goale). În PDF, șabloanele cu două coloane nu folosesc tabel: Modern pune bara laterală cu `position: absolute` pe prima pagină și conținutul curge în dreapta, iar fundalul colorat al barei e desenat de `ResumeRenderer` la începutul fiecărei pagini (callback dompdf `begin_page_render`, configurat prin `page_band`); Creative pune coloana din dreapta absolut lângă începutul conținutului. Pe web ambele folosesc tabel, cu coloane stivuite sub 640 px.
+- Bara laterală (Modern) și coloana din dreapta (Creative) trebuie să încapă pe prima pagină; conținutul lung din secțiunile principale continuă pe pagini noi fără probleme.
+- Șablonul Minimal nu afișează fotografia și nu folosește grile (text liniar pentru ATS).
+- Stilurile fiecărui șablon stau în `<style>` cu prefixul `.cv-{cheie}`, nu în Tailwind: același CSS servește și pentru dompdf (care nu știe flex/grid), iar șabloanele comunității nu depind de build-ul front-end.
+
+**De știut pentru fazele următoare:**
+- **Faza 5 (public)**: `ResumeRenderer::viewModel($resume, $locale, privacy: $resume->privacy)` dă deja datele filtrate; pagina publică pune `html($cv, <ruta publică a fotografiei>)` într-un layout public, iar `/{locale}/cv/{slug}/pdf` folosește `pdf($cv)`. Testele din Faza 4 verifică deja că email/telefon/adresă lipsesc din HTML și PDF când sunt ascunse.
+- **Faza 8 (trimitere pe email)**: atașamentul PDF = `$renderer->pdf($renderer->viewModel(...))` + `fileName()`.
+- **Șablon nou** (comunitate): folder nou în `resources/views/templates/{cheie}/` cu `show.blade.php` (primește `$cv` și `$pdf`) și `pdf.blade.php` (de regulă `@include('templates._partials.pdf-document', ...)`), miniatură SVG și intrare în config. De documentat în CONTRIBUTING (Faza 12).
 
 ### Faza 5 – Pagina publică + confidențialitate
 ```

@@ -2,6 +2,7 @@
 
 use App\Enums\Locale;
 use App\Http\Controllers\LocaleController;
+use App\Http\Controllers\ResumePdfController;
 use App\Http\Controllers\ResumePhotoController;
 use Illuminate\Support\Facades\Route;
 
@@ -26,6 +27,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::livewire('{resume}/edit', 'pages::resumes.edit')->name('resumes.edit');
     });
     Route::get('resumes/{resume}/photo', ResumePhotoController::class)->name('resumes.photo');
+    Route::get('resumes/{resume}/pdf', ResumePdfController::class)->name('resumes.pdf');
 
     // Zona companiei
     Route::middleware('role:company')->prefix('company')->group(function () {

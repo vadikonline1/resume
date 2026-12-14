@@ -11,7 +11,7 @@ FROM php:${PHP_VERSION}-fpm-alpine AS base
 COPY --from=mlocati/php-extension-installer:2 /usr/bin/install-php-extensions /usr/local/bin/
 # mbstring nu mai vine implicit în imaginea oficială PHP 8.6, așa că îl cerem explicit.
 RUN install-php-extensions mbstring pdo_pgsql pdo_mysql intl gd zip bcmath opcache pcntl \
-    && for ext in ctype fileinfo filter hash mbstring openssl pcre pdo_sqlite session tokenizer xml; do \
+    && for ext in ctype dom fileinfo filter hash mbstring openssl pcre pdo_sqlite session tokenizer xml; do \
         php -m | grep -qix "$ext" || { echo "Lipsește extensia PHP: $ext" >&2; exit 1; }; \
     done
 
