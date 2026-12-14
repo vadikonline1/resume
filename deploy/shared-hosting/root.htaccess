@@ -1,0 +1,13 @@
+# Shared hosting, varianta „toată aplicația în public_html” (docs/deploy/shared-hosting.md).
+# Arhiva de release copiază acest fișier ca .htaccess în rădăcină. Doar folderul public/ e servit:
+# .env, vendor/, storage/ și restul aplicației rămân inaccesibile din browser.
+<IfModule mod_rewrite.c>
+    Options -Indexes
+    DirectoryIndex index.php
+
+    RewriteEngine On
+
+    # Cererile intră în public/ (fără a schimba URL-ul din browser).
+    RewriteCond %{REQUEST_URI} !^/public/
+    RewriteRule ^(.*)$ public/$1 [L]
+</IfModule>

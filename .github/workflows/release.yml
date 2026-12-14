@@ -1,0 +1,141 @@
+name: Release
+
+# Arhiva pentru shared hosting (docs/deploy/shared-hosting.md): vendor/ și public/build/ sunt incluse,
+# deci serverul nu are nevoie nici de Node, nici de Composer. Se construiește la fiecare tag v*
+# sau manual (workflow_dispatch) și se atașează la GitHub Release la tag.
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  archive:
+    name: Arhivă shared hosting
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # v2
+        with:
+          # Versiunea minimă la rulare (composer.json: php ^8.3).
+          php-version: '8.3'
+          extensions: intl, gd, zip, bcmath, pdo_sqlite, pdo_pgsql, pdo_mysql
+          tools: composer:v2
+          coverage: none
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: '22'
+          cache: npm
+
+      - name: Copie curată a codului (fără .git, fără fișiere export-ignore)
+        run: |
+          set -euo pipefail
+          STAGE="$RUNNER_TEMP/stage"
+          rm -rf "$STAGE" && mkdir -p "$STAGE"
+          git archive --format=tar HEAD | tar -x -C "$STAGE"
+          echo "STAGE=$STAGE" >> "$GITHUB_ENV"
+
+      - name: Dependențe de producție (Composer)
+        run: |
+          cd "$STAGE"
+          composer install --no-dev --no-interaction --no-progress --prefer-dist --optimize-autoloader --no-scripts
+
+      - name: Asset-uri (Vite) și curățare pentru runtime
+        run: |
+          set -euo pipefail
+          cd "$STAGE"
+          npm ci --no-audit --no-fund
+          npm run build
+          rm -rf node_modules
+
+          # Manifestele de pachete se generează cu dependențele de producție.
+          cp .env.example .env
+          php artisan key:generate --ansi
+          php artisan package:discover --ansi
+          rm -f .env
+
+          # Doar ce trebuie la runtime: fără teste, Docker, CI și sursele de build ale asset-urilor.
+          cp deploy/shared-hosting/root.htaccess .htaccess
+          rm -rf deploy tests docker .github Dockerfile docker-compose.yml .dockerignore Makefile \
+                 phpunit.xml phpstan.neon pint.json vite.config.js package.json package-lock.json .npmrc
+          mkdir -p storage/app/public storage/app/private storage/framework/cache/data \
+                   storage/framework/sessions storage/framework/views storage/logs bootstrap/cache secrets
+
+      - name: Verificări ale arhivei
+        run: |
+          set -euo pipefail
+          cd "$STAGE"
+          test -f vendor/autoload.php
+          test -f public/build/manifest.json
+          test -f public/web.config
+          test -f .htaccess
+          test ! -e node_modules
+          test ! -e .env
+          test ! -e public/storage
+          test ! -e tests
+
+      - name: Test de fum (SQLite, server PHP, fără Node)
+        run: |
+          set -euo pipefail
+          cd "$STAGE"
+          export APP_ENV=production APP_DEBUG=false LOG_CHANNEL=stack
+          export APP_KEY="base64:$(php -r 'echo base64_encode(random_bytes(32));')"
+          export DB_CONNECTION=sqlite DB_DATABASE="$RUNNER_TEMP/smoke.sqlite"
+          touch "$DB_DATABASE"
+          php artisan migrate --force --no-interaction
+          php -S 127.0.0.1:8080 -t public public/index.php > "$RUNNER_TEMP/server.log" 2>&1 &
+          sleep 2
+          for path in / /up /login; do
+            code=$(curl -s -o /dev/null -w '%{http_code}' "http://127.0.0.1:8080$path")
+            echo "$path -> $code"
+            test "$code" = "200"
+          done
+
+      - name: Arhivă și sume de control
+        run: |
+          set -euo pipefail
+          VERSION="$(echo "${GITHUB_REF_NAME}" | tr -c 'A-Za-z0-9._-' '-')"
+          mkdir -p dist
+          (cd "$STAGE" && zip -r -q "$GITHUB_WORKSPACE/dist/resume-shared-hosting-${VERSION}.zip" .)
+          (cd dist && sha256sum ./*.zip > SHA256SUMS && cat SHA256SUMS)
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: resume-shared-hosting
+          path: dist/
+          if-no-files-found: error
+
+  publish:
+    name: Atașează la GitHub Release
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: archive
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: resume-shared-hosting
+          path: dist
+
+      - name: Creează sau actualizează release-ul
+        run: |
+          set -euo pipefail
+          if ! gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
+            gh release create "$GITHUB_REF_NAME" --title "$GITHUB_REF_NAME" --generate-notes
+          fi
+          gh release upload "$GITHUB_REF_NAME" dist/* --clobber

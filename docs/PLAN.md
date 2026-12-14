@@ -639,6 +639,24 @@ care produce o arhivă zip cu vendor/ și public/build/ incluse. Verifică că a
 cu SQLite fără Node instalat (într-un container php:8.6-apache simplu, ca simulare de hosting).
 ```
 
+**Livrat în Faza 11 (2026-12-14):**
+- **IIS**: `public/web.config` (URL Rewrite spre `index.php`, `Authorization` transmis mai departe, index.php ca document implicit). Ghid pas cu pas: `docs/deploy/iis.md` (FastCGI, permisiuni `icacls` pe `storage`, `bootstrap/cache`, `secrets`, `.env`, junction pentru `storage`, Task Scheduler).
+- **Shared hosting**: ghid `docs/deploy/shared-hosting.md` cu două layout-uri. **A** (recomandat): aplicația în `~/resume`, `public/` în `public_html` cu `SetEnv APP_BASE_PATH` în `.htaccess`. **B**: totul în `public_html`, cu `deploy/shared-hosting/root.htaccess` (devine `.htaccess` în arhivă) care trimite cererile în `public/`.
+- **`public/index.php`**: `APP_BASE_PATH` (env sau `SetEnv`) indică folderul aplicației; când e setat, `usePublicPath(__DIR__)` face ca `public/build` să se caute în `public_html`.
+- **Coadă fără worker permanent**: `QUEUE_RUN_VIA_SCHEDULER=true` activează `queue:work --stop-when-empty --max-time=50` în fiecare minut din scheduler (`config/queue.php`, `routes/console.php`). În Docker rămâne `false`, worker-ul e serviciul `queue`.
+- **Arhivă de release**: `.github/workflows/release.yml` construiește la tag `v*` (sau manual) `resume-shared-hosting-<versiune>.zip` cu `vendor/` de producție și `public/build/`, fără Node, teste, Docker sau `.env`. Verifică arhiva, pornește aplicația cu `php -S` pe SQLite și atașează arhiva și `SHA256SUMS` la GitHub Release.
+- **Teste** (`tests/Feature/Deploy/DeployFilesTest.php`): web.config valid și cu regula front controller, root `.htaccess` servește doar `public/`, `index.php` cu `APP_BASE_PATH`, coada programată doar cu flag-ul. Pest 450/450, Pint, Larastan verzi; E2E UI (`qa/e2e-ui-all.js`) 64/64 pe local.
+
+**Verificat în Faza 11 (fără Windows și fără hosting real):**
+- Arhiva de release (stage construit ca în workflow) rulează fără Node în PATH: `/`, `/up`, `/login` dau pagina reală.
+- Apache 2.4 (`php:8.3-apache`, fără apt): layout A cu `SetEnv APP_BASE_PATH` și layout B cu `.htaccess` din rădăcină; ambele randează login-ul și API-ul răspunde 401 JSON fără token valid.
+- **Netestat**: IIS (nu avem Windows aici) și un hosting partajat real. `web.config` e validat structural și prin test, nu rulat în IIS.
+
+**De știut pentru fazele următoare:**
+- **Faza 12**: `docs/deploy/docker.md` (din planul §13) și `CONTRIBUTING.md` nu există încă; README-ul trimite la `docs/deploy/` pentru IIS și shared hosting.
+- Arhiva are `vendor/` cu dependențele de producție (~750 MB decompresat). Dacă devine o problemă la upload, se poate reduce cu `composer install --classmap-authoritative` și curățarea pachetelor care nu sunt necesare la runtime.
+- Capcană locală: fără `storage/` și `bootstrap/cache/` scriibile pentru utilizatorul web, Laravel dă 500 fără niciun mesaj în log, pentru că nu poate scrie logul. Verificarea de la pasul de instalare o acoperă.
+
 **Adăugiri cerute în afara planului inițial (livrate cu administrarea):**
 - `/admin/notification-job`: jurnalul tuturor notificărilor și emailurilor expediate, cu tot conținutul (HTML în iframe sandbox), conținut criptat în baza de date, retenție `NOTIFICATION_LOG_RETENTION_DAYS` (implicit 90 de zile).
 - `/admin/settings`: variabilele platformei gestionate din UI. Fișierul este `./secrets/resume.env` (`SECRETS_ENV_FILE`). Valorile deja existente (mediu, `.env`, fișier) sunt blocate și mascate; din UI se completează doar cele lipsă sau goale, care apoi se scriu în fișier. Cheile de infrastructură (DB, APP_KEY, ADMIN_*) nu pot fi adăugate din UI.

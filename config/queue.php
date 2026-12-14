@@ -17,6 +17,20 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Worker rulat din scheduler
+    |--------------------------------------------------------------------------
+    |
+    | Pe shared hosting nu există un proces permanent: un singur cron rulează
+    | `schedule:run` în fiecare minut, iar scheduler-ul golește coada cu
+    | `queue:work --stop-when-empty`. În Docker și pe VPS worker-ul rulează
+    | separat (serviciul `queue`), deci lasă valoarea false. Vezi docs/deploy/.
+    |
+    */
+
+    'run_via_scheduler' => (bool) env('QUEUE_RUN_VIA_SCHEDULER', false),
+
+    /*
+    |--------------------------------------------------------------------------
     | Queue Connections
     |--------------------------------------------------------------------------
     |
