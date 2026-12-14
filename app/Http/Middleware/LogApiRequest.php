@@ -3,6 +3,7 @@
 namespace App\Http\Middleware;
 
 use App\Models\ApiRequestLog;
+use App\Models\ApiToken;
 use Closure;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Auth\AuthenticationException;
@@ -39,10 +40,11 @@ class LogApiRequest
     private function record(Request $request, int $status, int $started): void
     {
         $token = $request->user()?->currentAccessToken();
+        $apiToken = $token instanceof ApiToken ? $token : null;
 
         ApiRequestLog::query()->create([
-            'company_id' => $token?->company_id,
-            'personal_access_token_id' => $token?->getKey(),
+            'company_id' => $apiToken?->company_id,
+            'personal_access_token_id' => $apiToken?->getKey(),
             'method' => $request->method(),
             'path' => '/'.ltrim($request->path(), '/'),
             'status' => $status,

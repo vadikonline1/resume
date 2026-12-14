@@ -14,6 +14,8 @@ test('every request is logged with the company, the status and the path', functi
 
     $this->getJson('/api/v1/jobs', apiAuth($plain))->assertOk();
     $this->postJson('/api/v1/jobs', ['title' => 'Fără descriere'], apiAuth($plain))->assertUnprocessable();
+    app('auth')->forgetGuards();
+
     $this->getJson('/api/v1/jobs')->assertUnauthorized();
 
     $logs = ApiRequestLog::query()->orderBy('id')->get();

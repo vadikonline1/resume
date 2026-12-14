@@ -3,11 +3,11 @@
 namespace App\Providers;
 
 use App\Models\ApiToken;
+use App\Models\User;
+use Carbon\CarbonImmutable;
 use Dedoc\Scramble\Scramble;
 use Dedoc\Scramble\Support\Generator\OpenApi;
 use Dedoc\Scramble\Support\Generator\SecurityScheme;
-use App\Models\User;
-use Carbon\CarbonImmutable;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Date;
@@ -42,6 +42,7 @@ class AppServiceProvider extends ServiceProvider
 
         // Documentația API e publică (/docs/api), ca să o poată citi integratorii fără cont.
         Gate::define('viewScramble', fn (?User $user = null): bool => true);
+        Gate::define('viewApiDocs', fn (?User $user = null): bool => true);
 
         // Tokenul Bearer din Sanctum apare în specificație (anunțurile publice nu cer token).
         Scramble::afterOpenApiGenerated(function (OpenApi $openApi): void {

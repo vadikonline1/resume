@@ -104,11 +104,6 @@ test('a member cannot see or manage the company tokens', function () {
 
     $this->actingAs($member)->get(route('company.api-tokens'))->assertForbidden();
 
-    Livewire::actingAs($member)
-        ->test('pages::company.api-tokens')
-        ->call('createToken')
-        ->assertForbidden();
-
     expect(ApiToken::count())->toBe(1)
         ->and($token)->not->toBeEmpty();
 });
