@@ -5,6 +5,7 @@ use App\Http\Controllers\LocaleController;
 use App\Http\Controllers\PublicResumeController;
 use App\Http\Controllers\ResumePdfController;
 use App\Http\Controllers\ResumePhotoController;
+use App\Http\Controllers\ResumeSendController;
 use Illuminate\Support\Facades\Route;
 
 $locales = implode('|', Locale::values());
@@ -26,6 +27,13 @@ Route::controller(PublicResumeController::class)->group(function () use ($locale
     Route::post('{locale}/cv/{slug}/contact', 'contact')->where('locale', $locales)->middleware('throttle:resume-contact')->name('resumes.public.contact');
 });
 
+// Linkurile din emailurile de trimitere (docs/PLAN.md §8): redirect cu utm_* și dezabonare semnată.
+Route::get('t/{token}', [ResumeSendController::class, 'track'])->where('token', '[A-Za-z0-9]{64}')->name('resumes.send.track');
+Route::middleware('signed')->controller(ResumeSendController::class)->group(function () {
+    Route::get('unsubscribe/{token}', 'unsubscribeForm')->where('token', '[A-Za-z0-9]{64}')->name('resumes.send.unsubscribe');
+    Route::post('unsubscribe/{token}', 'unsubscribe')->where('token', '[A-Za-z0-9]{64}')->name('resumes.send.unsubscribe.confirm');
+});
+
 Route::middleware(['auth', 'verified'])->group(function () {
     Route::view('dashboard', 'dashboard')->name('dashboard');
 
@@ -37,6 +45,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::livewire('{resume}/edit', 'pages::resumes.edit')->name('resumes.edit');
         Route::livewire('{resume}/privacy', 'pages::resumes.privacy')->name('resumes.privacy');
         Route::livewire('{resume}/translate', 'pages::resumes.translate')->name('resumes.translate');
+        Route::livewire('{resume}/send', 'pages::resumes.send')->name('resumes.send');
     });
     // Statisticile CV-urilor (docs/PLAN.md §9)
     Route::livewire('stats', 'pages::stats.index')->middleware('role:person')->name('stats');
