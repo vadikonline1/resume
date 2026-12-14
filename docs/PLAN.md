@@ -2,9 +2,9 @@
 
 > Document de lucru. Îl modificăm pe parcurs și construim proiectul fază cu fază după el.
 > Fiecare fază are: scop, ce livrăm, și un **prompt gata de copiat** pentru Claude Code.
-> Ultima actualizare: 2026-12-13 (Faza 1 și Faza 2 livrate; import LinkedIn/PDF cu AI + fallback; admin global din .env).
+> Ultima actualizare: 2026-12-14 (Fazele 1–3 livrate; import LinkedIn/PDF cu AI + fallback; admin global din .env).
 
-**Stare faze:** ✅ Faza 1 · ✅ Faza 2 · ⏳ Fazele 3–12
+**Stare faze:** ✅ Faza 1 · ✅ Faza 2 · ✅ Faza 3 · ⏳ Fazele 3A–12
 
 ---
 
@@ -69,16 +69,17 @@ companies            id, name, slug, legal_name, tax_id, website, email, phone, 
 company_user         company_id, user_id, role(owner|member)            (unic pe company_id+user_id)
 company_invitations  id, company_id, invited_by, email, role, token (sha256), expires_at (7 zile)
 
-resumes              id, user_id, slug (unic, public), template_key, default_locale,
+resumes              id, user_id, title (numele intern al CV-ului), slug (unic, public), template_key, default_locale,
                      enabled_locales (json: ["ro","en"]), is_published, published_at,
                      privacy (json, vezi §6), photo_path, timestamps, soft deletes
-resume_sections      id, resume_id, type(enum), position, is_visible
-                     tipuri: personal, summary, experience, education, languages,
+resume_sections      id, resume_id, type(enum), title{ro,ru,en} (opțional), position, is_visible
+                     tipuri: summary, experience, education, languages,
                      digital_skills, skills, certificates, projects, volunteering,
                      driving_licence, hobbies, references, custom
-resume_items         id, section_id, position, data (json traductibil per câmp),
+                     (datele personale nu sunt secțiune: antetul vine din resume_personal)
+resume_items         id, section_id, position, title{ro,ru,en}, subtitle{..}, location{..},
+                     description{..}, meta (json netradus: url, level, native, cefr{5 competențe}),
                      start_date, end_date, is_current
-                     -> câmpurile text (titlu, firmă, descriere) sunt {ro, ru, en}
 
 resume_personal      resume_id, first_name, last_name, headline{ro,ru,en}, email, phone,
                      address, city, country, birth_date, nationality, links(json)
@@ -375,7 +376,7 @@ lang/{ro,ru,en}.json pentru tot textul UI existent. La înregistrare utilizatoru
 - `config('app.default_locale')` ține limba implicită, pentru că `App::setLocale()` suprascrie `app.locale` în timpul cererii.
 - Fontul Instrument Sans nu are chirilice; în rusă se folosește fontul de rezervă al sistemului (rămâne de ales un font cu chirilice în Faza 4).
 
-### Faza 3 – Model CV + constructor
+### Faza 3 – Model CV + constructor ✅ (livrată 2026-12-14)
 ```
 Implementează modelul de date din docs/PLAN.md §3: resumes, resume_sections, resume_items,
 resume_personal, cu spatie/laravel-translatable pentru câmpurile text (ro, ru, en) și
@@ -384,6 +385,34 @@ listă secțiuni (tipurile Europass), adăugare/editare/ștergere elemente, reor
 drag&drop, upload foto (fără EXIF, redimensionat), previzualizare live. Slug public unic.
 Teste Pest: CRUD, policies (nimeni nu editează CV-ul altcuiva), validări.
 ```
+
+**Livrat în Faza 3 (2026-12-14):**
+- **Tabele** `resumes` (soft delete), `resume_personal`, `resume_sections`, `resume_items` (migrarea `2026_12_14_000000_create_resumes_tables.php`); modele `Resume`, `ResumePersonal`, `ResumeSection`, `ResumeItem` cu factory-uri.
+- **Traduceri conținut** cu `spatie/laravel-translatable` ^6.14 (6.15 cere PHP 8.4, deci Composer ține 6.14 cât timp minimul e 8.3): `headline`, titlul secțiunii, `title/subtitle/location/description` pe elemente sunt `{ro, ru, en}`.
+- **Criptare**: `email`, `phone`, `address`, `birth_date` din `resume_personal` au cast `encrypted` (coloane `text`). Testul verifică explicit că valorile nu apar în clar în DB.
+- **Enum-uri**: `ResumeSectionType` (tipurile Europass, câmpurile formularului per tip, etichete, `defaults()`), `LanguageLevel` (CEFR A1–C2, 5 competențe Europass), `SkillLevel`.
+- **Lista CV-uri** `/resumes` (Livewire `pages::resumes.index`): creare (nume + limba CV-ului), duplicare completă (inclusiv fotografia, slug nou, nepublicat), ștergere (soft delete). Limită `CV_MAX_PER_USER` (implicit 10) în `config/resumes.php`. Doar conturile `person` (middleware `role:person` + `ResumePolicy`).
+- **Constructor** `/resumes/{id}/edit` (`pages::resumes.edit`): date personale (+ până la 6 linkuri), fotografie, secțiuni (adăugare, redenumire, ascundere, ștergere, reordonare), elemente (adăugare/editare/ștergere în modal, câmpuri după tipul secțiunii, perioade lună/an + „În prezent”, nivel CEFR sau limbă maternă), **drag & drop** cu `wire:sort` din Livewire 4 (fără bibliotecă JS în plus) plus „Mută mai sus/jos” din meniu (accesibil de la tastatură și pe mobil), **previzualizare live** (se actualizează la fiecare salvare), setări (nume, slug, limba principală, limbile CV-ului).
+- **Limba de editare**: dacă CV-ul are mai multe limbi activate, apare selectorul; fiecare limbă se salvează separat, elementele netraduse au marcajul „Netradus”, iar previzualizarea folosește limba principală pentru câmpurile goale.
+- **Fotografie** (`App\Support\ResumePhotoProcessor`, doar GD): JPG/PNG/WebP, max 5 MB (`CV_PHOTO_MAX_KB`), min 100×100, protecție la imagini uriașe (40 MP), rotire după EXIF, redimensionare la max 600 px, recodare JPEG, deci EXIF/GPS eliminate. Stocată pe discul **privat** `local` (`resume-photos/<aleator>.jpg`) și servită prin `GET /resumes/{id}/photo` doar proprietarului (și adminului). Nu cere `storage:link`, deci merge identic pe IIS și shared hosting.
+- **Slug public** `nume-xxxxxx` (sufix aleator de 6 caractere), unic inclusiv față de CV-urile șterse; editabil în setări (litere mici, cifre, cratime).
+- **Confidențialitate**: coloana `privacy` se completează la creare cu valorile implicite din §6 (`mode=private`, totul ascuns). Interfața de setare vine în Faza 5.
+- **Navigare**: grupul „CV → CV-urile mele” în meniu (doar candidați), dashboard-ul candidatului are cardul „CV-urile mele” activ și pasul „Primul CV creat”.
+- **Seeder**: `test@example.com` primește un CV demo „CV Developer” (RO + EN, experiență, educație, limbi, competențe digitale) prin `DemoResumeSeeder`.
+- **Teste**: `tests/Feature/Resumes/*` (CRUD, editor, fotografie fără EXIF, acces) + `tests/Unit/ResumePolicyTest.php`; 130 de teste în total. E2E Playwright desktop + mobil: `qa/e2e-faza3.js` în fișierele proiectului (44 de pași, inclusiv drag & drop real).
+
+**Decizii și abateri în Faza 3:**
+- `resume_items.data` din schița inițială a devenit coloane traductibile separate (`title`, `subtitle`, `location`, `description`) + `meta` netradus. Motiv: `spatie/laravel-translatable` lucrează pe coloane, editorul de traduceri din Faza 6 poate număra procentul de completare per câmp, iar importul din Faza 3A mapează direct pe aceste câmpuri.
+- Tipul `personal` a fost scos din `resume_sections`: datele personale formează mereu antetul CV-ului (`resume_personal`).
+- `resumes.title` (numele intern, ex. „CV Developer”) adăugat, ca persoana să își deosebească CV-urile.
+- Fotografia stă pe discul privat, nu pe `public` (cum scria §12): pagina publică din Faza 5 trebuie să o servească printr-o rută care verifică `privacy.show_photo` și `mode`.
+- Câmpurile netraduse cad pe limba principală (comportamentul implicit din §7); varianta „ascunde netradus” rămâne pentru Faza 6.
+
+**De știut pentru fazele următoare:**
+- **Faza 3A (import)**: creează CV-ul cu `Resume::create()` + `initialize()` (antet + secțiuni implicite) sau adaugă secțiuni cu `$resume->addSection(type, title, locale)`; elementele se salvează ca în `DemoResumeSeeder::item()` (`setTranslations` pe câmpurile text, `meta` pentru url/level/native/cefr, date `Y-m-01`). Tipurile și câmpurile permise sunt în `ResumeSectionType::fields()`.
+- **Faza 4 (șabloane)**: `resources/views/resumes/preview.blade.php` este previzualizarea provizorie din editor; se înlocuiește cu `ResumeViewModel` + `templates/{key}/show.blade.php`. `template_key` există deja (implicit `europass`). Fotografia: `Storage::disk('local')->path($resume->photo_path)` pentru PDF.
+- **Faza 5 (public)**: `Resume::defaultPrivacy()` are cheile din §6; antetul are `fullName()`, iar `ResumeItem::text($field, $locale)` face fallback pe limba principală.
+- **Faza 6 (traduceri)**: setările de limbi (`default_locale`, `enabled_locales`) se editează deja din modalul „Setări”; editorul alăturat și procentele de completare rămân de făcut.
 
 ### Faza 3A – Import din LinkedIn și PDF
 ```
@@ -497,7 +526,7 @@ o companie cu 3 anunțuri). Rulează un audit de securitate pe tot proiectul și
 
 ## 15. Întrebări deschise (de decis la review)
 
-1. Un utilizator poate avea **mai multe CV-uri** sau unul singur cu mai multe variante? (Planul presupune mai multe.)
+1. ~~Un utilizator poate avea mai multe CV-uri?~~ Implementat în Faza 3: da, mai multe (implicit max 10, `CV_MAX_PER_USER`).
 2. `utm_source` în link: **domeniul** companiei (recomandat), token, sau emailul complet?
 3. Candidații pot **aplica** direct la anunțurile companiilor cu CV-ul din platformă? (Propus pentru după Faza 10.)
 4. Companiile pot **căuta** în CV-urile publice? (Afectează GDPR și setarea `hide_in_search`.)

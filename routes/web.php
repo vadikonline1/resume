@@ -2,6 +2,7 @@
 
 use App\Enums\Locale;
 use App\Http\Controllers\LocaleController;
+use App\Http\Controllers\ResumePhotoController;
 use Illuminate\Support\Facades\Route;
 
 $locales = implode('|', Locale::values());
@@ -16,6 +17,13 @@ Route::get('locale/{lang}', LocaleController::class)
 
 Route::middleware(['auth', 'verified'])->group(function () {
     Route::view('dashboard', 'dashboard')->name('dashboard');
+
+    // CV-urile candidatului
+    Route::middleware('role:person')->prefix('resumes')->group(function () {
+        Route::livewire('/', 'pages::resumes.index')->name('resumes.index');
+        Route::livewire('{resume}/edit', 'pages::resumes.edit')->name('resumes.edit');
+    });
+    Route::get('resumes/{resume}/photo', ResumePhotoController::class)->name('resumes.photo');
 
     // Zona companiei
     Route::middleware('role:company')->prefix('company')->group(function () {

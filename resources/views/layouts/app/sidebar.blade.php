@@ -20,6 +20,14 @@
                     </flux:sidebar.item>
                 </flux:sidebar.group>
 
+                @if (auth()->user()->isPerson())
+                    <flux:sidebar.group :heading="__('CV')" class="grid" data-test="nav-resumes">
+                        <flux:sidebar.item icon="document-text" :href="route('resumes.index')" :current="request()->routeIs('resumes.*')" wire:navigate>
+                            {{ __('My CVs') }}
+                        </flux:sidebar.item>
+                    </flux:sidebar.group>
+                @endif
+
                 @if (auth()->user()->isCompany())
                     <flux:sidebar.group :heading="__('Company')" class="grid" data-test="nav-company">
                         <flux:sidebar.item icon="building-office-2" :href="route('company.profile')" :current="request()->routeIs('company.profile')" wire:navigate>

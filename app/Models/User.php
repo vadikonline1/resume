@@ -12,6 +12,7 @@ use Illuminate\Database\Eloquent\Attributes\Hidden;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 use Illuminate\Support\Carbon;
@@ -125,6 +126,16 @@ class User extends Authenticatable implements MustVerifyEmail, PasskeyUser
     public function belongsToCompany(Company $company): bool
     {
         return $this->companies->contains(fn (Company $c) => $c->is($company));
+    }
+
+    /**
+     * CV-urile utilizatorului (candidat).
+     *
+     * @return HasMany<Resume, $this>
+     */
+    public function resumes(): HasMany
+    {
+        return $this->hasMany(Resume::class);
     }
 
     /**

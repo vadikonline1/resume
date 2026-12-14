@@ -1,0 +1,212 @@
+<?php
+
+namespace App\Models;
+
+use App\Enums\Locale;
+use App\Enums\ResumeSectionType;
+use Carbon\CarbonImmutable;
+use Database\Factories\ResumeFactory;
+use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
+use Illuminate\Database\Eloquent\SoftDeletes;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
+
+/**
+ * @property int $id
+ * @property int $user_id
+ * @property string $title
+ * @property string $slug
+ * @property string $template_key
+ * @property string $default_locale
+ * @property list<string> $enabled_locales
+ * @property bool $is_published
+ * @property CarbonImmutable|null $published_at
+ * @property array<string, mixed> $privacy
+ * @property string|null $photo_path
+ * @property CarbonImmutable|null $created_at
+ * @property CarbonImmutable|null $updated_at
+ * @property CarbonImmutable|null $deleted_at
+ * @property-read User $user
+ * @property-read ResumePersonal|null $personal
+ * @property-read Collection<int, ResumeSection> $sections
+ */
+#[Fillable(['title', 'slug', 'template_key', 'default_locale', 'enabled_locales', 'privacy'])]
+class Resume extends Model
+{
+    /** @use HasFactory<ResumeFactory> */
+    use HasFactory, SoftDeletes;
+
+    public const SLUG_PATTERN = '/^[a-z0-9]+(?:-[a-z0-9]+)*$/';
+
+    protected static function booted(): void
+    {
+        static::creating(function (Resume $resume): void {
+            $resume->default_locale = $resume->default_locale ?: Locale::default()->value;
+            $resume->enabled_locales = $resume->enabled_locales ?: [$resume->default_locale];
+            $resume->privacy = array_merge(static::defaultPrivacy(), $resume->privacy ?? []);
+            $resume->template_key = $resume->template_key ?: 'europass';
+
+            if (blank($resume->slug)) {
+                $resume->slug = static::uniqueSlug($resume->user->name ?? $resume->title);
+            }
+        });
+
+        static::forceDeleted(function (Resume $resume): void {
+            if ($resume->photo_path) {
+                Storage::disk('local')->delete($resume->photo_path);
+            }
+        });
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    protected function casts(): array
+    {
+        return [
+            'enabled_locales' => 'array',
+            'privacy' => 'array',
+            'is_published' => 'boolean',
+            'published_at' => 'datetime',
+        ];
+    }
+
+    /**
+     * Setările implicite de confidențialitate (docs/PLAN.md §6): totul ascuns, CV-ul privat.
+     *
+     * @return array<string, mixed>
+     */
+    public static function defaultPrivacy(): array
+    {
+        return [
+            'mode' => 'private',
+            'show_email' => false,
+            'show_phone' => false,
+            'show_address' => false,
+            'show_birth_date' => false,
+            'show_photo' => true,
+            'show_last_name' => true,
+            'hide_in_search' => true,
+        ];
+    }
+
+    /**
+     * Slug public unic, din nume + sufix aleator (greu de ghicit, nu expune ID-ul).
+     */
+    public static function uniqueSlug(string $name): string
+    {
+        $base = Str::limit(Str::slug($name), 50, '') ?: 'cv';
+
+        do {
+            $slug = $base.'-'.Str::lower(Str::random(6));
+        } while (static::withTrashed()->where('slug', $slug)->exists());
+
+        return $slug;
+    }
+
+    /**
+     * @return BelongsTo<User, $this>
+     */
+    public function user(): BelongsTo
+    {
+        return $this->belongsTo(User::class);
+    }
+
+    /**
+     * @return HasOne<ResumePersonal, $this>
+     */
+    public function personal(): HasOne
+    {
+        return $this->hasOne(ResumePersonal::class);
+    }
+
+    /**
+     * @return HasMany<ResumeSection, $this>
+     */
+    public function sections(): HasMany
+    {
+        return $this->hasMany(ResumeSection::class)->orderBy('position')->orderBy('id');
+    }
+
+    public function isOwnedBy(User $user): bool
+    {
+        return $this->user_id === $user->id;
+    }
+
+    public function addSection(ResumeSectionType $type, ?string $title = null, ?string $locale = null): ResumeSection
+    {
+        $section = new ResumeSection(['type' => $type, 'is_visible' => true]);
+        $section->position = (int) $this->sections()->max('position') + 1;
+
+        if ($title !== null && $title !== '') {
+            $section->setTranslation('title', $locale ?? $this->default_locale, $title);
+        }
+
+        $this->sections()->save($section);
+
+        return $section;
+    }
+
+    /**
+     * Creează secțiunile implicite (ordinea Europass) și antetul cu datele personale.
+     */
+    public function initialize(): void
+    {
+        DB::transaction(function (): void {
+            $names = preg_split('/\s+/', trim($this->user->name), 2) ?: [];
+
+            $this->personal()->create([
+                'first_name' => $names[0] ?? null,
+                'last_name' => $names[1] ?? null,
+                'email' => $this->user->email,
+            ]);
+
+            foreach (ResumeSectionType::defaults() as $type) {
+                $this->addSection($type);
+            }
+        });
+    }
+
+    /**
+     * Copie completă a CV-ului (date personale, secțiuni, elemente), nepublicată, cu slug nou.
+     */
+    public function duplicate(string $title): self
+    {
+        return DB::transaction(function () use ($title): self {
+            $copy = $this->replicate(['slug', 'is_published', 'published_at', 'photo_path']);
+            $copy->title = $title;
+            $copy->slug = static::uniqueSlug($this->user->name);
+            $copy->is_published = false;
+            $copy->save();
+
+            if ($this->photo_path && Storage::disk('local')->exists($this->photo_path)) {
+                $path = 'resume-photos/'.Str::random(40).'.jpg';
+                Storage::disk('local')->copy($this->photo_path, $path);
+                $copy->photo_path = $path;
+                $copy->save();
+            }
+
+            if ($this->personal) {
+                $copy->personal()->save($this->personal->replicate(['resume_id']));
+            }
+
+            foreach ($this->sections()->with('items')->get() as $section) {
+                $newSection = $section->replicate(['resume_id']);
+                $copy->sections()->save($newSection);
+
+                foreach ($section->items as $item) {
+                    $newSection->items()->save($item->replicate(['section_id']));
+                }
+            }
+
+            return $copy;
+        });
+    }
+}

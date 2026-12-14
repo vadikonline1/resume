@@ -21,10 +21,13 @@ class DatabaseSeeder extends Seeder
         Artisan::call('app:ensure-admin');
 
         // Cont demo de candidat (persoană).
-        User::factory()->create([
+        $person = User::factory()->create([
             'name' => 'Test User',
             'email' => 'test@example.com',
         ]);
+
+        // Un CV demo pentru candidat (RO + EN).
+        $this->callWith(DemoResumeSeeder::class, ['user' => $person]);
 
         // Cont demo de companie, proprietar al companiei „Demo Company”.
         $companyUser = User::factory()->company()->create([
