@@ -77,6 +77,9 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::livewire('companies', 'pages::admin.companies')->name('admin.companies');
         Route::livewire('companies/{company}', 'pages::admin.company')->name('admin.companies.show');
         Route::livewire('jobs', 'pages::admin.jobs')->name('admin.jobs');
+        Route::livewire('notification-job', 'pages::admin.notifications')->name('admin.notifications');
+        Route::livewire('notification-job/{log}', 'pages::admin.notification')->name('admin.notifications.show');
+        Route::livewire('settings', 'pages::admin.settings')->name('admin.settings');
     });
 });
 

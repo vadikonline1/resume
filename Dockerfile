@@ -53,6 +53,7 @@ COPY --chown=www-data:www-data . .
 COPY --chown=www-data:www-data --from=vendor /var/www/html/vendor ./vendor
 COPY --chown=www-data:www-data --from=assets /app/public/build ./public/build
 COPY docker/entrypoint.sh /usr/local/bin/app-entrypoint
+COPY docker/run-as-www.php /usr/local/bin/run-as-www.php
 
 RUN composer dump-autoload --optimize --classmap-authoritative --no-dev --no-interaction \
     && rm -f .env bootstrap/cache/*.php \
@@ -62,7 +63,7 @@ RUN composer dump-autoload --optimize --classmap-authoritative --no-dev --no-int
     && chown -R www-data:www-data storage bootstrap/cache \
     && chmod +x /usr/local/bin/app-entrypoint
 
-USER www-data
+# Fără USER: entrypoint-ul repară permisiunile volumelor ca root, apoi rulează aplicația ca www-data.
 ENTRYPOINT ["app-entrypoint"]
 CMD ["php-fpm"]
 

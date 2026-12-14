@@ -62,6 +62,12 @@
                         <flux:sidebar.item icon="briefcase" :href="route('admin.jobs')" :current="request()->routeIs('admin.jobs')" wire:navigate data-test="nav-admin-jobs">
                             {{ __('Job postings') }}
                         </flux:sidebar.item>
+                        <flux:sidebar.item icon="envelope" :href="route('admin.notifications')" :current="request()->routeIs('admin.notifications', 'admin.notifications.show')" wire:navigate>
+                            {{ __('Notifications') }}
+                        </flux:sidebar.item>
+                        <flux:sidebar.item icon="cog-6-tooth" :href="route('admin.settings')" :current="request()->routeIs('admin.settings')" wire:navigate>
+                            {{ __('Settings') }}
+                        </flux:sidebar.item>
                     </flux:sidebar.group>
                 @endcan
             </flux:sidebar.nav>

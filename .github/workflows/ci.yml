@@ -139,7 +139,7 @@ jobs:
           code=$(curl -s -o /dev/null -w '%{http_code}' http://localhost:8004/dashboard)
           echo "/dashboard (guest) -> $code"
           test "$code" = "302"
-          docker compose exec -T app php artisan migrate:status
+          docker compose exec -T -u www-data app php artisan migrate:status
 
       - name: Containerized checks (make test)
         run: docker compose --profile tools run --rm --build test

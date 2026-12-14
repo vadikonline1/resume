@@ -38,3 +38,7 @@ yarn-error.log
 /boost.json
 /opencode.json
 /opencode.jsonc
+
+# Secrete gestionate din /admin/settings
+/secrets/*
+!/secrets/.gitignore
