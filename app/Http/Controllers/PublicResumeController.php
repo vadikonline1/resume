@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Http\Requests\ResumeContactRequest;
 use App\Models\Resume;
+use App\Models\ResumeSend;
 use App\Models\ResumeView;
 use App\Notifications\ResumeContactMessage;
 use App\Resumes\ResumeRenderer;
@@ -65,7 +66,7 @@ class PublicResumeController extends Controller
         ]);
 
         if (! $canManage) {
-            $this->views->record($request, $resume, ResumeView::KIND_PAGE, $locale);
+            $this->views->record($request, $resume, ResumeView::KIND_PAGE, $locale, $this->sendIdFor($request, $resume));
         }
 
         return $this->privateHeaders($response, $indexable);
@@ -92,7 +93,7 @@ class PublicResumeController extends Controller
         ]);
 
         if (! $canManage) {
-            $this->views->record($request, $resume, ResumeView::KIND_PDF, $locale);
+            $this->views->record($request, $resume, ResumeView::KIND_PDF, $locale, $this->sendIdFor($request, $resume));
         }
 
         return $this->privateHeaders($response, $resume->isIndexable() && ! $full);
@@ -159,6 +160,14 @@ class PublicResumeController extends Controller
         $user = $request->user();
 
         return $user !== null && Gate::forUser($user)->allows('view', $resume);
+    }
+
+    /**
+     * Deschiderea venită din emailul de trimitere (utm_content = tracking token, docs/PLAN.md §8) se leagă de trimitere.
+     */
+    private function sendIdFor(Request $request, Resume $resume): ?int
+    {
+        return ResumeSend::idForToken($resume, $request->query('utm_content'));
     }
 
     /**

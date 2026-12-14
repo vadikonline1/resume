@@ -28,6 +28,21 @@ return [
     'public_pdf_per_minute' => (int) env('CV_PUBLIC_PDF_PER_MINUTE', 20),
 
     /*
+    | Trimiterea CV-ului pe email (docs/PLAN.md §8).
+    | - daily_limit: câte adrese poate contacta o persoană în 24 de ore.
+    | - max_recipients: câte adrese într-o singură trimitere.
+    | - duplicate_hours: aceeași adresă nu primește de la aceeași persoană un CV în acest interval.
+    | - utm_source_mode: ce ajunge în utm_source pe linkul din email: domain (implicit, ex. firma.md), token sau email.
+    |   Adresa completă în URL ajunge în loguri și la analytics, de aceea implicitul e domeniul.
+    */
+    'send' => [
+        'daily_limit' => (int) env('CV_SEND_DAILY_LIMIT', 20),
+        'max_recipients' => 10,
+        'duplicate_hours' => 24,
+        'utm_source_mode' => env('CV_UTM_SOURCE_MODE', 'domain'),
+    ],
+
+    /*
     | Import din LinkedIn (arhiva ZIP) și PDF (docs/PLAN.md §10A).
     | Fișierul încărcat se șterge imediat după procesare; draftul expiră după `draft_ttl_hours`.
     */

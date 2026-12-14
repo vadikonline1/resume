@@ -567,7 +567,7 @@ Teste pentru înregistrare, dedupe și excluderi.
 
 **De știut pentru Faza 8:** `/t/{token}` redirecționează la `/{locale}/cv/{slug}?utm_...`; pentru a lega vizita de trimitere, dă `send_id` către `ViewRecorder::record()` (de ex. din sesiune sau din `utm_content`) și adaugă cheia străină pe `resume_views.send_id`.
 
-### Faza 8 – Trimitere CV pe email
+### Faza 8 – Trimitere CV pe email ✅ (livrată 2026-12-14)
 ```
 Implementează fluxul din docs/PLAN.md §8: formular (emailuri, subiect, mesaj, limbă, atașare PDF),
 rând resume_sends per destinatar cu tracking_token, job în coadă care trimite un Mailable,
@@ -576,6 +576,21 @@ Configurare CV_UTM_SOURCE_MODE=domain|token|email (implicit domain). Limite: ver
 obligatorie, 20 trimiteri/zi, fără duplicat în 24h, listă de dezabonare pentru destinatari.
 Istoric trimiteri în dashboard. Teste cu Mail::fake() și Queue::fake().
 ```
+
+**Livrat în Faza 8 (2026-12-14):**
+- **Formular** `/resumes/{id}/send` (`pages::resumes.send`, doar proprietarul; link „Trimite pe email” în lista de CV-uri): adrese separate prin virgulă, punct și virgulă sau rând nou (până la 10 deodată), subiect, mesaj opțional, limba CV-ului (dintre cele activate), „atașează PDF”. Istoricul trimiterilor acestui CV e pe aceeași pagină: destinatar, dată, status, prima deschidere, număr de deschideri.
+- **Model**: `resume_sends` (un rând per destinatar, `tracking_token` de 64 de caractere, `status` queued|sent|failed|suppressed) și `email_suppressions`. `resume_views.send_id` are acum cheie străină (`nullOnDelete`).
+- **Job** `SendResumeEmail` (coadă, 2 încercări): reverifică dezabonarea și vizibilitatea CV-ului înainte de trimitere. Mailable `ResumeSendMail`: `From` = adresa platformei, `Reply-To` = emailul persoanei, `List-Unsubscribe` semnat, PDF-ul doar cu datele vizibile vizitatorilor, textul în limba CV-ului.
+- **Tracking** `GET /t/{token}`: redirect la `/{locale}/cv/{slug}` cu `utm_source` (după `CV_UTM_SOURCE_MODE`: `domain` implicit, `token` sau `email`), `utm_medium=email`, `utm_campaign=cv_send`, `utm_content=token`. `PublicResumeController` leagă vizita de trimitere prin `utm_content` (`ResumeSend::idForToken`), deci fără token vizita rămâne nelegată.
+- **Limite**: verificarea emailului persoanei (middleware-ul `verified`), `CV_SEND_DAILY_LIMIT` (implicit 20 de adrese în 24 de ore), o adresă nu primește de la aceeași persoană un CV în 24 de ore (rând în coadă sau trimis), CV-urile private nu se trimit (linkul ar da 404).
+- **Dezabonare**: `GET /unsubscribe/{token}` semnat, confirmare prin `POST` (scanerele de email nu dezabonează singure). Adresa intră în `email_suppressions` și nu mai primește CV-uri de la nimeni pe platformă; trimiterile încă în coadă către ea devin „suppressed”.
+- **Teste**: `tests/Feature/Resumes/ResumeSendTest.php` (20 de teste: trimitere și joburi, email și PDF, validare, limite, duplicate, dezabonare, tracking și atribuirea vizitei). E2E Playwright desktop + mobil: `qa/e2e-faza8.js` (36 de pași, rulat local pe `php artisan serve` cu `MAIL_MAILER=log` și `QUEUE_CONNECTION=sync`).
+
+**Decizii și abateri în Faza 8:**
+- Istoricul trimiterilor e pe pagina CV-ului („Trimite pe email”), nu pe dashboard-ul de statistici; de acolo se ajunge la el din meniul CV-ului.
+- Dedupe-ul de 24 de ore e pe persoană și adresă (indiferent de CV), ca o companie să nu primească două CV-uri în aceeași zi.
+- Lotul e refuzat în întregime dacă o adresă e blocată, ca persoana să vadă exact ce a fost exclus.
+- Nu există pixel de deschidere: „deschiderea” înseamnă vizita paginii CV-ului prin linkul din email.
 
 ### Faza 9 – Anunțuri companii (UI)
 ```

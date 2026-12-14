@@ -25,7 +25,7 @@ class ViewRecorder
     /** Fragmente de user-agent ale roboților, crawlerelor, previzualizărilor de link și uneltelor automate. */
     private const BOT_PATTERN = '/(?<!cu)bot\\b|bot\\/|crawl|spider|slurp|scrape|fetch|preview|monitor|uptime|lighthouse|pagespeed|headless|phantom|selenium|puppeteer|playwright|curl|wget|httpie|python|java\\/|okhttp|go-http|node-fetch|axios|guzzle|libwww|facebookexternalhit|whatsapp|ia_archiver|archive\\.org/i';
 
-    public function record(Request $request, Resume $resume, string $kind, string $locale): ?ResumeView
+    public function record(Request $request, Resume $resume, string $kind, string $locale, ?int $sendId = null): ?ResumeView
     {
         try {
             if ($this->shouldSkip($request)) {
@@ -59,6 +59,7 @@ class ViewRecorder
                 'referrer_host' => $this->referrerHost($request),
                 'visitor_hash' => $hash,
                 'country' => $this->country($request),
+                'send_id' => $sendId,
             ]);
         } catch (Throwable $e) {
             report($e);
