@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Enums\Locale;
 use Illuminate\Contracts\View\View;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Str;
 
@@ -16,14 +17,14 @@ use Illuminate\Support\Str;
  */
 class LegalController extends Controller
 {
-    public function privacy(string $locale): View
+    public function privacy(Request $request): View
     {
-        return $this->show($locale, 'privacy');
+        return $this->show((string) $request->route('locale'), 'privacy');
     }
 
-    public function terms(string $locale): View
+    public function terms(Request $request): View
     {
-        return $this->show($locale, 'terms');
+        return $this->show((string) $request->route('locale'), 'terms');
     }
 
     private function show(string $locale, string $document): View

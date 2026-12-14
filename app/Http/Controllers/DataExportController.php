@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Gdpr\PersonalDataArchive;
+use App\Models\User;
 use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\BinaryFileResponse;
 
@@ -13,7 +14,7 @@ class DataExportController extends Controller
 {
     public function __invoke(Request $request, PersonalDataArchive $archive): BinaryFileResponse
     {
-        /** @var \App\Models\User $user */
+        /** @var User $user */
         $user = $request->user();
 
         $path = $archive->build($user);

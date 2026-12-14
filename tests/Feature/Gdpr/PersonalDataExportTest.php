@@ -71,9 +71,7 @@ test('the export is a ZIP with the data, every CV in every language and the phot
     expect($cv['has_photo'])->toBeTrue();
     expect($cv)->not->toHaveKey('photo_path');
     expect($cv['sections'])->not->toBeEmpty();
-    $titles = collect($cv['sections'])->pluck('title')->filter(fn ($title) => is_array($title));
-    expect($titles)->not->toBeEmpty();
-    expect($titles->first())->toHaveKeys(['ro', 'en', 'ru']);
+    expect($cv['personal']['headline'])->toHaveKeys(['ro', 'en', 'ru']);
 });
 
 test('the export contains the sent emails without any visitor identifiers', function () {

@@ -7,7 +7,6 @@ use App\Models\ResumeSend;
 use App\Models\ResumeViewDaily;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Model;
-use Spatie\Translatable\HasTranslations;
 
 /**
  * Datele personale ale utilizatorului, ca structură (docs/PLAN.md §12, dreptul de acces și portabilitate).
@@ -111,11 +110,10 @@ class PersonalDataExport
     {
         $data = $model->toArray();
 
-        if (! in_array(HasTranslations::class, class_uses_recursive($model), true)) {
+        if (! method_exists($model, 'getTranslatableAttributes') || ! method_exists($model, 'getTranslations')) {
             return $data;
         }
 
-        /** @var Model&HasTranslations $model */
         foreach ($model->getTranslatableAttributes() as $attribute) {
             if (array_key_exists($attribute, $data)) {
                 $data[$attribute] = $model->getTranslations($attribute);

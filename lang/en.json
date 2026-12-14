@@ -932,5 +932,19 @@
     "When": "When",
     "Your new token": "Your new token",
     "e.g. Production ATS": "e.g. Production ATS",
-    "name": "name"
+    "name": "name",
+    "Privacy settings": "Privacy settings",
+    "Privacy and data": "Privacy and data",
+    "Download a copy of your data or delete your account": "Download a copy of your data or delete your account",
+    "Download your data": "Download your data",
+    "You get a ZIP file with your account details, your CVs as data (JSON) and a PDF of each CV in every language. Your password is asked again before the download.": "You get a ZIP file with your account details, your CVs as data (JSON) and a PDF of each CV in every language. Your password is asked again before the download.",
+    "Download my data": "Download my data",
+    "Delete your account": "Delete your account",
+    "Deleting your account hides your CVs at once and permanently deletes all of your data after :days days.": "Deleting your account hides your CVs at once and permanently deletes all of your data after :days days.",
+    "Go to account deletion": "Go to account deletion",
+    "Privacy policy and terms": "Privacy policy and terms",
+    "Privacy policy": "Privacy policy",
+    "Terms of use": "Terms of use",
+    "Last updated": "Last updated",
+    "Your account is deactivated and your CVs are hidden right away. All of your data is permanently deleted after :days days. You cannot sign in during that time. Download your data first on the Privacy page if you want a copy.": "Your account is deactivated and your CVs are hidden right away. All of your data is permanently deleted after :days days. You cannot sign in during that time. Download your data first on the Privacy page if you want a copy."
 }

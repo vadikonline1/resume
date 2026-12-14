@@ -28,8 +28,7 @@ test('the content security policy forbids framing and foreign objects', function
 test('HSTS is sent only over HTTPS', function () {
     $this->get('/')->assertHeaderMissing('Strict-Transport-Security');
 
-    $this->withServerVariables(['HTTPS' => 'on'])
-        ->get('/')
+    $this->get('https://localhost/')
         ->assertHeader('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
 });
 
