@@ -12,7 +12,9 @@
         <!-- Session Status -->
         <x-auth-session-status class="text-center" :status="session('status')" />
 
-        <form method="POST" action="{{ route('register.store') }}" class="flex flex-col gap-6">
+        <form method="POST" action="{{ route('register.store') }}" class="flex flex-col gap-6"
+              x-data="passwordForm(@js(\App\Support\PasswordRequirements::all()))"
+              x-effect="type; check()" @input="check()" @change="check()">
             @csrf
 
             @if ($invitation)
@@ -88,6 +90,7 @@
             <!-- Password -->
             <flux:input
                 name="password"
+                x-model="password"
                 :label="__('Password')"
                 type="password"
                 required
@@ -97,9 +100,12 @@
                 viewable
             />
 
+            <x-password-requirements />
+
             <!-- Confirm Password -->
             <flux:input
                 name="password_confirmation"
+                x-model="password_confirmation"
                 :label="__('Confirm password')"
                 type="password"
                 required
@@ -109,8 +115,10 @@
                 viewable
             />
 
+            <x-password-match />
+
             <div class="flex items-center justify-end">
-                <flux:button type="submit" variant="primary" class="w-full" data-test="register-user-button">
+                <flux:button type="submit" variant="primary" class="w-full" data-test="register-user-button" x-bind:disabled="! canSubmit" :loading="false">
                     {{ __('Create account') }}
                 </flux:button>
             </div>
