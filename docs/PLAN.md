@@ -2,9 +2,9 @@
 
 > Document de lucru. Îl modificăm pe parcurs și construim proiectul fază cu fază după el.
 > Fiecare fază are: scop, ce livrăm, și un **prompt gata de copiat** pentru Claude Code.
-> Ultima actualizare: 2026-12-14 (Fazele 1–3 livrate; import LinkedIn/PDF cu AI + fallback; admin global din .env).
+> Ultima actualizare: 2026-12-14 (Fazele 1–3A livrate; import LinkedIn/PDF cu AI + fallback; admin global din .env).
 
-**Stare faze:** ✅ Faza 1 · ✅ Faza 2 · ✅ Faza 3 · ⏳ Fazele 3A–12
+**Stare faze:** ✅ Faza 1 · ✅ Faza 2 · ✅ Faza 3 · ✅ Faza 3A · ⏳ Fazele 4–12
 
 ---
 
@@ -31,7 +31,7 @@ Proiect **open-source**, care rulează:
 | Documentație API | **dedoc/scramble** (OpenAPI 3 generat automat) | `/docs/api` + fișier `openapi.json` |
 | Traduceri conținut CV | `spatie/laravel-translatable` (câmpuri JSON pe limbă) | O coloană per câmp, valori `{ro, ru, en}` |
 | Export PDF | `barryvdh/laravel-dompdf` | Nu cere Chrome/Node, merge pe shared hosting |
-| Import PDF | `smalot/pdfparser` (PHP pur) | Extrage textul din PDF fără binare externe, merge pe shared hosting |
+| Import PDF | `smalot/pdfparser` ^2.15 (PHP pur) | Extrage textul din PDF fără binare externe, merge pe shared hosting |
 | Cozi / programări | Driver `database` pentru queue, scheduler prin cron | Funcționează identic pe Docker, IIS și shared hosting |
 | Baze de date | **PostgreSQL 18** (implicit, Docker), **MySQL/MariaDB** (shared hosting), **SQLite** (local/hosting mic) | Doar Eloquent/Query Builder, fără SQL specific unui motor; CI testează toate trei |
 | Teste | **Pest 4** + PHPUnit 12 | Pest 5 cere PHP 8.4; cât timp minimul la rulare e 8.3 rămânem pe Pest 4 (vezi Faza 1) |
@@ -414,7 +414,7 @@ Teste Pest: CRUD, policies (nimeni nu editează CV-ul altcuiva), validări.
 - **Faza 5 (public)**: `Resume::defaultPrivacy()` are cheile din §6; antetul are `fullName()`, iar `ResumeItem::text($field, $locale)` face fallback pe limba principală.
 - **Faza 6 (traduceri)**: setările de limbi (`default_locale`, `enabled_locales`) se editează deja din modalul „Setări”; editorul alăturat și procentele de completare rămân de făcut.
 
-### Faza 3A – Import din LinkedIn și PDF
+### Faza 3A – Import din LinkedIn și PDF ✅ (livrată 2026-12-14)
 ```
 Implementează importul din docs/PLAN.md §10A și tabelul resume_imports din §3.
 1) Import arhivă LinkedIn (ZIP): citește CSV-urile Profile, Positions, Education, Skills,
@@ -436,6 +436,27 @@ Fixturi de test în tests/Fixtures/imports (arhivă LinkedIn anonimizată, PDF L
 PDF Europass, PDF generic RO și RU, PDF scanat). Teste Pest pentru fiecare tip de sursă,
 pentru cazurile de eroare și pentru policies.
 ```
+
+**Livrat în Faza 3A (2026-12-14):**
+- **Tabel** `resume_imports` (migrarea `2026_12_14_100000`), model `ResumeImport` (`Prunable`), enum-uri `ResumeImportSource` și `ResumeImportStatus`, `ResumeImportPolicy` (doar proprietarul). Coloane în plus față de §3: `original_name`, `use_ai` (consimțământul pentru AI), `extracted_text`, `error`. `draft` și `extracted_text` sunt criptate (`encrypted`).
+- **Ecrane**: `/resumes/import` (încărcare PDF sau ZIP, tipul real după primii octeți, nu după extensie; lista importurilor recente) și `/resumes/import/{id}` (verificare: text extras în stânga, secțiuni propuse în dreapta, fiecare secțiune bifată/debifată și editabilă, elemente eliminabile; salvare ca **CV nou** sau **adăugare la un CV existent**). Buton „Importă din LinkedIn sau PDF” în lista de CV-uri.
+- **Pipeline** (`App\Imports\ResumeImportProcessor`, rulat de jobul `ProcessResumeImport` în coadă): arhivă LinkedIn → `LinkedInArchiveParser`; PDF (`smalot/pdfparser` ^2.15, limită 10 pagini) → XML Europass atașat (`EuropassXmlParser`, SkillsPassport v3 și „Candidate” din editorul europass.eu) → import exact; altfel PDF LinkedIn (`LinkedInPdfParser`, inclusiv mai multe funcții la aceeași companie) sau PDF generic (`GenericTextParser`: titluri RO/RU/EN, perioade „03.2021 – prezent”, „янв. 2020 – настоящее время”, email, telefon, linkuri, limbi CEFR/maternă).
+- **Format comun** `App\Imports\ImportDraft`: orice sursă (parser, AI, formularul de verificare) trece prin `normalize()` (tipuri cunoscute, doar câmpurile tipului, lungimile din editor, date `YYYY-MM`, URL-uri http(s), fără HTML).
+- **AI** (`AiExtractor`, interfața `ImportExtractor` + `HeuristicExtractor`): `CV_IMPORT_AI_DRIVER=anthropic|openai|ollama`, apel HTTP cu clientul Laravel și răspuns JSON cu schemă (structured outputs). Implicit `claude-opus-5-5` cu efort `low` (Anthropic), `gpt-5-mini` (OpenAI), `llama3.2` (Ollama); se schimbă cu `CV_IMPORT_AI_MODEL`. Orice eroare, timeout, JSON invalid sau refuz → **parserul propriu automat**, cu avertisment în ecranul de verificare. Arhivele LinkedIn și PDF-urile Europass nu folosesc niciodată AI.
+- **GDPR**: bifa AI e debifată implicit la furnizorii externi (textul pleacă doar cu acordul persoanei), bifată la Ollama (local). Fișierul se șterge imediat după procesare (și la eșec); după salvare draftul și textul se golesc; `model:prune` (programat orar în `routes/console.php`) șterge importurile mai vechi de 24h. Mesajele de eroare se scriu în limba persoanei, chiar dacă jobul rulează în worker.
+- **Siguranță arhivă**: nu se dezarhivează pe disc; se citesc în memorie doar CSV-urile profilului, cu limite pe fișier (5 MB), total (20 MB), raport de compresie și număr de intrări; intrările cu `..`, căi absolute sau litere de disc sunt ignorate; mesajele și conexiunile nu se citesc deloc.
+- **Limite** (`config/resumes.php` → `import`): `CV_IMPORT_MAX_KB` (10 MB), `CV_IMPORT_MAX_PAGES` (10), `CV_IMPORT_DAILY_LIMIT` (10 importuri/24h).
+- **Aplicare** (`App\Actions\Resumes\ApplyResumeImport`): CV nou în limba detectată (limba principală); la un CV existent se adaugă limba detectată, se completează doar câmpurile personale goale, secțiunile unice primesc elementele în secțiunea existentă. Limbile: un singur nivel CEFR se pune pe toate cele 5 competențe Europass.
+- **Teste**: `tests/Feature/Imports/*` (arhivă LinkedIn, zip bomb, path traversal, antete vechi; Europass v3 și Candidate, PDF LinkedIn, PDF RO, PDF RU, scanat, prea multe pagini; AI absent / fără consimțământ / eroare 5xx / timeout / JSON invalid / refuz / OpenAI / Ollama; verificare, CV nou, CV existent, sanitizare, policies, limită CV, prune, criptare) + `tests/Unit/Imports/DateParserTest.php`; 190 de teste în total. Fixturi fictive în `tests/Fixtures/imports` (generate cu `generate.py`). E2E Playwright desktop + mobil: `qa/e2e-faza3a.js` în fișierele proiectului (44 de pași).
+
+**Decizii și abateri în Faza 3A:**
+- AI-ul se apelează prin HTTP direct (clientul Laravel), nu prin SDK-uri: un singur mecanism pentru trei furnizori, fără dependențe în plus pe shared hosting, testabil cu `Http::fake()`.
+- OCR pentru PDF-uri scanate nu e inclus: se afișează mesajul că PDF-ul nu are text. Se poate adăuga ulterior (tesseract opțional în Docker).
+- Formatul „Candidate” Europass e implementat după structura cunoscută a XML-ului (HR-XML/Europass); fixtura e construită de noi. De verificat pe un PDF Europass real când apare unul.
+
+**De știut pentru fazele următoare:**
+- Importul creează CV-uri cu `privacy` implicit (privat); Faza 5 nu are nimic special de făcut.
+- Dacă Faza 6 adaugă „ascunde netradus”, CV-urile completate dintr-un import în altă limbă au elemente doar în limba importului.
 
 ### Faza 4 – Cele 5 șabloane + PDF
 ```

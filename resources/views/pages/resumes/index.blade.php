@@ -89,11 +89,14 @@ new #[Title('My CVs')] class extends Component {
             <flux:heading size="xl" level="1">{{ __('My CVs') }}</flux:heading>
             <flux:subheading>{{ __('Create several CVs, for example one per job type, and keep them up to date.') }}</flux:subheading>
         </div>
-        @if ($this->canCreate)
-            <flux:modal.trigger name="create-resume">
-                <flux:button variant="primary" icon="plus" data-test="resume-new">{{ __('New CV') }}</flux:button>
-            </flux:modal.trigger>
-        @endif
+        <div class="flex flex-wrap gap-2">
+            <flux:button icon="arrow-up-tray" :href="route('resumes.import')" wire:navigate data-test="resume-import">{{ __('Import from LinkedIn or PDF') }}</flux:button>
+            @if ($this->canCreate)
+                <flux:modal.trigger name="create-resume">
+                    <flux:button variant="primary" icon="plus" data-test="resume-new">{{ __('New CV') }}</flux:button>
+                </flux:modal.trigger>
+            @endif
+        </div>
     </div>
 
     @unless ($this->canCreate)

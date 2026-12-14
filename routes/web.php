@@ -21,6 +21,8 @@ Route::middleware(['auth', 'verified'])->group(function () {
     // CV-urile candidatului
     Route::middleware('role:person')->prefix('resumes')->group(function () {
         Route::livewire('/', 'pages::resumes.index')->name('resumes.index');
+        Route::livewire('import', 'pages::resumes.import')->name('resumes.import');
+        Route::livewire('import/{import}', 'pages::resumes.import-review')->name('resumes.import.show');
         Route::livewire('{resume}/edit', 'pages::resumes.edit')->name('resumes.edit');
     });
     Route::get('resumes/{resume}/photo', ResumePhotoController::class)->name('resumes.photo');

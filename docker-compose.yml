@@ -29,6 +29,12 @@ x-app-env: &app-env
   ADMIN_NAME: ${ADMIN_NAME:-Administrator}
   ADMIN_EMAIL: ${ADMIN_EMAIL:-}
   ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}
+  # Import CV (Faza 3A): extractor AI opțional; gol = doar parserul propriu.
+  CV_IMPORT_AI_DRIVER: ${CV_IMPORT_AI_DRIVER:-}
+  CV_IMPORT_AI_MODEL: ${CV_IMPORT_AI_MODEL:-}
+  ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+  OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+  OLLAMA_URL: ${OLLAMA_URL:-}
 
 x-app: &app
   build:

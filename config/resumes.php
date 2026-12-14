@@ -17,4 +17,53 @@ return [
         'quality' => 85,
     ],
 
+    /*
+    | Import din LinkedIn (arhiva ZIP) și PDF (docs/PLAN.md §10A).
+    | Fișierul încărcat se șterge imediat după procesare; draftul expiră după `draft_ttl_hours`.
+    */
+    'import' => [
+        'max_upload_kb' => (int) env('CV_IMPORT_MAX_KB', 10240),
+        'max_pdf_pages' => (int) env('CV_IMPORT_MAX_PAGES', 10),
+        'daily_limit' => (int) env('CV_IMPORT_DAILY_LIMIT', 10),
+        'draft_ttl_hours' => 24,
+
+        // Protecție la „zip bomb”: limite pe arhiva LinkedIn (doar CSV-urile cunoscute se citesc, în memorie).
+        'zip' => [
+            'max_entries' => 5000,
+            'max_csv_bytes' => 5 * 1024 * 1024,
+            'max_total_bytes' => 20 * 1024 * 1024,
+            'max_ratio' => 200,
+        ],
+
+        /*
+        | Extractor AI opțional: anthropic | openai | ollama. Gol = doar parserul propriu.
+        | Dacă AI-ul nu e configurat, dă eroare sau depășește timpul, importul trece automat pe parserul propriu.
+        */
+        'ai' => [
+            'driver' => env('CV_IMPORT_AI_DRIVER'),
+            'timeout' => (int) env('CV_IMPORT_AI_TIMEOUT', 60),
+            'max_chars' => 60000,
+            // Doar pentru Anthropic: efort mic ajunge pentru extragere (mai rapid și mai ieftin). Gol = implicitul modelului.
+            'effort' => env('CV_IMPORT_AI_EFFORT', 'low'),
+
+            'anthropic' => [
+                'key' => env('ANTHROPIC_API_KEY'),
+                'model' => env('CV_IMPORT_AI_MODEL') ?: 'claude-opus-5-5',
+                'url' => env('ANTHROPIC_BASE_URL') ?: 'https://api.anthropic.com',
+            ],
+
+            'openai' => [
+                'key' => env('OPENAI_API_KEY'),
+                'model' => env('CV_IMPORT_AI_MODEL') ?: 'gpt-5-mini',
+                'url' => env('OPENAI_BASE_URL') ?: 'https://api.openai.com/v1',
+            ],
+
+            // Rulează local (fără terți), deci nu cere consimțământ pentru furnizor extern.
+            'ollama' => [
+                'model' => env('CV_IMPORT_AI_MODEL') ?: 'llama3.2',
+                'url' => env('OLLAMA_URL') ?: 'http://localhost:11434',
+            ],
+        ],
+    ],
+
 ];
