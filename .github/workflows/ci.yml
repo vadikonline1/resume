@@ -79,6 +79,10 @@ jobs:
             exit 1
           fi
 
+      - name: Print generated document (for the committed copy)
+        if: failure()
+        run: base64 -w0 public/openapi.json | fold -w 200
+
   tests:
     name: Pest (PHP ${{ matrix.php }} · ${{ matrix.db }})
     runs-on: ubuntu-latest
