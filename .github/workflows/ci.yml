@@ -59,6 +59,8 @@ jobs:
         run: |
           cp .env.example .env
           php artisan key:generate --ansi
+          touch database/database.sqlite
+          php artisan migrate --force --no-interaction
           php artisan scramble:export --path=public/openapi.json
 
       - name: Upload generated document
