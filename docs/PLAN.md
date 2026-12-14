@@ -368,6 +368,7 @@ lang/{ro,ru,en}.json pentru tot textul UI existent. La înregistrare utilizatoru
 - **Limbi interfață RO / RU / EN**: middleware `SetLocale` (prefix `/{locale}` → preferința contului → sesiune → `Accept-Language` → `APP_LOCALE`, implicit `ro`), comutator în meniu/Home/autentificare (`/locale/{lang}`), limba în *Setări → Profil*, `hreflang` + canonical pe Home. Tot textul UI în `lang/{ro,ru,en}.json` (inclusiv emailurile Laravel și paginarea), validări/autentificare în `lang/{ro,ru,en}/*.php`.
 - **Teste**: înregistrare pe roluri, profil/membri/invitații, admin, policies, limbi; test care pică dacă un text din view-uri nu are traducere sau dacă fișierele de limbă au chei diferite. E2E Playwright (desktop + mobil): `qa/e2e-faza2.js` în fișierele proiectului.
 - Seeder: cont demo de companie `company@example.com` / `password` cu „Demo Company”.
+- **Validare live a parolei** (cerută la review, 2026-12-14): la înregistrare și la resetarea parolei, cerințele din `Password::defaults()` (lungime, literă mică/mare, cifră, simbol) se bifează pe măsură ce scrii, plus „Parolele coincid”; butonul rămâne blocat până când tot formularul e valid (`App\Support\PasswordRequirements` + `passwordForm` în `resources/js/app.js`, aceleași expresii ca pe server). Verificarea „parolă compromisă” rămâne doar pe server. E2E: `qa/e2e-password.js`.
 
 **Decizii și abateri în Faza 2:**
 - **Prefixul `/{locale}` doar pe paginile publice** (acum Home: `/ro`, `/ru`, `/en`; în fazele următoare CV-ul public și anunțurile, ca în §4). Paginile din cont (`/dashboard`, `/company`, `/admin`, setări) folosesc limba salvată în cont, ca să nu dublăm toate rutele Fortify/Livewire.
@@ -539,7 +540,7 @@ Selectorul de limbă de pe pagina publică arată doar limbile activate. Teste p
 - Titlurile secțiunilor standard sunt traduse automat (eticheta tipului); intră în procent doar dacă persoana le-a personalizat în limba principală. Titlul unei secțiuni personalizate netraduse cade mereu pe limba principală, și în modul `hide` (altfel secțiunea ar apărea cu eticheta generică).
 - Butonul „sugerează traducere” (serviciu extern) rămâne opțional pentru o fază ulterioară, cum spune §7.
 
-### Faza 7 – Tracking vizualizări + dashboard
+### Faza 7 – Tracking vizualizări + dashboard ✅ (livrată 2026-12-14)
 ```
 Implementează resume_views și dashboard-ul din docs/PLAN.md §9: înregistrare view la fiecare
 deschidere a CV-ului public (utm_source/medium/campaign/content, referrer host, locale,
@@ -548,6 +549,23 @@ Dashboard Livewire: carduri, grafic pe zile (7/30/90), top utm_source, referreri
 Job programat de agregare zilnică (resume_view_daily) și de ștergere a datelor brute vechi.
 Teste pentru înregistrare, dedupe și excluderi.
 ```
+
+**Livrat în Faza 7 (2026-12-14):**
+- **Înregistrarea vizitelor** (`App\Stats\ViewRecorder`, apelat din `PublicResumeController::show()` și `pdf()` doar când `! $canManage`): tabelul `resume_views` (migrarea `2026_12_14_400000`) cu `kind` (`page` | `pdf`), `viewed_at`/`viewed_on`, limba, `utm_source/medium/campaign/content` (curățate, max. 100 caractere; sursa și canalul în minuscule), `referrer_host` (doar domeniul, fără `www.`; navigarea internă nu se salvează), `visitor_hash`, `country` (opțional), `send_id` (nullable, cheia străină vine în Faza 8).
+- **Fără IP brut și fără cookie-uri**: `visitor_hash` = sha256(ip | user-agent | zi | salt), cu salt aleator nou în fiecare zi ținut doar în cache (expiră după 2 zile). Vizitatorii unici se numără pe zi.
+- **Excluderi**: proprietarul și adminul, boții/crawlerele/previzualizările de link/uneltele automate (după user-agent, inclusiv `HeadlessChrome`), cererile fără user-agent și prefetch/prerender. **Dedupe** 30 de minute pe (CV, tip, vizitator) — `CV_STATS_DEDUPE_MINUTES`. O eroare la înregistrare se raportează și nu strică pagina.
+- Redirecturile `/cv/{slug}` și limba dezactivată păstrează parametrii `utm_*`.
+- **Țara** doar dintr-un header pus de proxy/CDN (`CV_STATS_COUNTRY_HEADER`, ex. `CF-IPCountry`); fără bază GeoIP.
+- **Agregare zilnică**: `resume_view_daily` (per CV, zi, limbă: vizualizări, PDF, vizitatori), jobul `AggregateResumeViews` programat zilnic la 00:20 (prin coadă) și comanda `php artisan resume-views:aggregate`. Agregarea e idempotentă (recalculează de la ultima zi agregată); apoi se șterg rândurile brute mai vechi de 13 luni (`CV_STATS_RAW_RETENTION_DAYS=395`), agregatul rămâne.
+- **Pagina de statistici** `/stats` (`pages::stats.index`, doar persoane; link în meniul lateral, în lista de CV-uri pe fiecare CV și pe dashboard): filtre pe CV, limbă și perioadă (7/30/90 zile, în URL: `?cv=&lang=&range=`), carduri (vizualizări, vizitatori unici, descărcări PDF, total de la început + 7/30 zile), grafic pe zile (bare cu tooltip + tabel), surse utm (sursă, canal/campanie), referreri, limbi, vizualizări pe CV și țări (dacă există). Dashboard-ul persoanei arată totalul pe 30 de zile.
+- **Teste**: `tests/Feature/Stats/ResumeViewTrackingTest.php` (înregistrare, utm, referrer, fără IP, dedupe, hash zilnic, excluderi proprietar/admin/boți/prefetch, PDF separat, țară, redirecturi, eroare la înregistrare) și `StatsDashboardTest.php` (agregare, idempotență, retenție, programare, combinarea agregat + brut, filtre, acces, stări goale). E2E Playwright desktop + mobil: `qa/e2e-faza7.js` în fișierele proiectului.
+
+**Decizii în Faza 7:**
+- Statisticile au pagina lor (`/stats`); `/dashboard` rămâne pagina de bun venit, cu un card de rezumat.
+- Vizitele boților nu se salvează deloc (în loc de coloana `is_bot` din schița §3), ca tabelul să rămână mic.
+- Trimiterile pe email și rata de deschidere (cardurile din §9) se adaugă în Faza 8, odată cu `resume_sends`; `send_id` există deja în `resume_views`.
+
+**De știut pentru Faza 8:** `/t/{token}` redirecționează la `/{locale}/cv/{slug}?utm_...`; pentru a lega vizita de trimitere, dă `send_id` către `ViewRecorder::record()` (de ex. din sesiune sau din `utm_content`) și adaugă cheia străină pe `resume_views.send_id`.
 
 ### Faza 8 – Trimitere CV pe email
 ```

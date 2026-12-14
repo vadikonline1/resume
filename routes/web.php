@@ -38,6 +38,9 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::livewire('{resume}/privacy', 'pages::resumes.privacy')->name('resumes.privacy');
         Route::livewire('{resume}/translate', 'pages::resumes.translate')->name('resumes.translate');
     });
+    // Statisticile CV-urilor (docs/PLAN.md §9)
+    Route::livewire('stats', 'pages::stats.index')->middleware('role:person')->name('stats');
+
     Route::get('resumes/{resume}/photo', ResumePhotoController::class)->name('resumes.photo');
     Route::get('resumes/{resume}/pdf', ResumePdfController::class)->name('resumes.pdf');
 

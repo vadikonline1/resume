@@ -39,6 +39,7 @@ use Illuminate\Support\Str;
  * @property-read User $user
  * @property-read ResumePersonal|null $personal
  * @property-read Collection<int, ResumeSection> $sections
+ * @property-read Collection<int, ResumeView> $views
  */
 #[Fillable(['title', 'slug', 'template_key', 'template_color', 'default_locale', 'enabled_locales', 'translation_fallback', 'privacy'])]
 class Resume extends Model
@@ -225,6 +226,16 @@ class Resume extends Model
     public function sections(): HasMany
     {
         return $this->hasMany(ResumeSection::class)->orderBy('position')->orderBy('id');
+    }
+
+    /**
+     * Vizualizările brute (pagina publică și PDF-ul public), docs/PLAN.md §9.
+     *
+     * @return HasMany<ResumeView, $this>
+     */
+    public function views(): HasMany
+    {
+        return $this->hasMany(ResumeView::class);
     }
 
     public function isOwnedBy(User $user): bool

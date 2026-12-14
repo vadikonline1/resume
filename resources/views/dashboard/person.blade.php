@@ -13,17 +13,25 @@
             @endif
         </div>
     </div>
-    @foreach ([
-        ['icon' => 'language', 'title' => __('Translations'), 'text' => __('Translate your CV into Romanian, Russian and English.')],
-        ['icon' => 'chart-bar', 'title' => __('Statistics'), 'text' => __('See how many people viewed your CV and where they came from.')],
-    ] as $card)
-        <div class="flex flex-col gap-2 rounded-xl border border-zinc-200 p-5 dark:border-zinc-700">
-            <flux:icon :name="$card['icon']" class="size-6 text-zinc-500" />
-            <flux:heading>{{ $card['title'] }}</flux:heading>
-            <flux:text>{{ $card['text'] }}</flux:text>
-            <flux:badge size="sm" class="mt-auto self-start">{{ __('Coming soon') }}</flux:badge>
+    <div class="flex flex-col gap-2 rounded-xl border border-zinc-200 p-5 dark:border-zinc-700">
+        <flux:icon name="language" class="size-6 text-zinc-500" />
+        <flux:heading>{{ __('Translations') }}</flux:heading>
+        <flux:text>{{ __('Translate your CV into Romanian, Russian and English.') }}</flux:text>
+        @if ($resumeCount)
+            <flux:button size="sm" class="mt-auto self-start" :href="route('resumes.index')" wire:navigate>{{ __('Open my CVs') }}</flux:button>
+        @endif
+    </div>
+    @php($stats = (new \App\Stats\ResumeStats(auth()->user()->resumes()->pluck('id')->all()))->totals(30))
+    <div class="flex flex-col gap-2 rounded-xl border border-zinc-200 p-5 dark:border-zinc-700" data-test="dashboard-stats">
+        <flux:icon name="chart-bar" class="size-6 text-zinc-500" />
+        <flux:heading>{{ __('Statistics') }}</flux:heading>
+        <div class="flex items-baseline gap-4">
+            <div><span class="text-2xl font-semibold tabular-nums text-zinc-900 dark:text-white" data-test="dashboard-stats-views">{{ number_format($stats['views']) }}</span> <flux:text size="sm" class="inline">{{ __('views') }}</flux:text></div>
+            <div><span class="text-2xl font-semibold tabular-nums text-zinc-900 dark:text-white">{{ number_format($stats['visitors']) }}</span> <flux:text size="sm" class="inline">{{ __('visitors') }}</flux:text></div>
         </div>
-    @endforeach
+        <flux:text size="sm">{{ __('last :days days', ['days' => 30]) }}</flux:text>
+        <flux:button size="sm" class="mt-auto self-start" :href="route('stats')" wire:navigate data-test="dashboard-stats-link">{{ __('View statistics') }}</flux:button>
+    </div>
 </div>
 
 <div class="rounded-xl border border-zinc-200 p-5 dark:border-zinc-700">

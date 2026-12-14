@@ -128,6 +128,7 @@ new #[Title('My CVs')] class extends Component {
                                 <flux:menu.item icon="pencil-square" :href="route('resumes.edit', $resume)" wire:navigate>{{ __('Edit') }}</flux:menu.item>
                                 <flux:menu.item icon="shield-check" :href="route('resumes.privacy', $resume)" wire:navigate data-test="resume-privacy-link">{{ __('Privacy') }}</flux:menu.item>
                                 <flux:menu.item icon="language" :href="route('resumes.translate', $resume)" wire:navigate data-test="resume-translate-link">{{ __('Translations') }}</flux:menu.item>
+                                <flux:menu.item icon="chart-bar" :href="route('stats', ['cv' => $resume->id])" wire:navigate data-test="resume-stats-link">{{ __('Statistics') }}</flux:menu.item>
                                 @if ($resume->mode() !== 'private')
                                     <flux:menu.item icon="eye" :href="route('resumes.public', ['locale' => $resume->default_locale, 'slug' => $resume->slug])" target="_blank">{{ __('Open public page') }}</flux:menu.item>
                                 @endif
