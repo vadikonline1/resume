@@ -2,6 +2,7 @@
 
 use App\Enums\Locale;
 use App\Http\Controllers\LocaleController;
+use App\Http\Controllers\PublicResumeController;
 use App\Http\Controllers\ResumePdfController;
 use App\Http\Controllers\ResumePhotoController;
 use Illuminate\Support\Facades\Route;
@@ -16,6 +17,15 @@ Route::get('locale/{lang}', LocaleController::class)
     ->where('lang', $locales)
     ->name('locale.switch');
 
+// CV public (docs/PLAN.md §6): /{locale}/cv/{slug}, PDF, fotografie, formularul „Contactează”.
+Route::controller(PublicResumeController::class)->group(function () use ($locales) {
+    Route::get('cv/{slug}', 'redirect')->name('resumes.public.redirect');
+    Route::get('cv/{slug}/photo', 'photo')->name('resumes.public.photo');
+    Route::get('{locale}/cv/{slug}', 'show')->where('locale', $locales)->name('resumes.public');
+    Route::get('{locale}/cv/{slug}/pdf', 'pdf')->where('locale', $locales)->middleware('throttle:resume-pdf')->name('resumes.public.pdf');
+    Route::post('{locale}/cv/{slug}/contact', 'contact')->where('locale', $locales)->middleware('throttle:resume-contact')->name('resumes.public.contact');
+});
+
 Route::middleware(['auth', 'verified'])->group(function () {
     Route::view('dashboard', 'dashboard')->name('dashboard');
 
@@ -25,6 +35,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::livewire('import', 'pages::resumes.import')->name('resumes.import');
         Route::livewire('import/{import}', 'pages::resumes.import-review')->name('resumes.import.show');
         Route::livewire('{resume}/edit', 'pages::resumes.edit')->name('resumes.edit');
+        Route::livewire('{resume}/privacy', 'pages::resumes.privacy')->name('resumes.privacy');
     });
     Route::get('resumes/{resume}/photo', ResumePhotoController::class)->name('resumes.photo');
     Route::get('resumes/{resume}/pdf', ResumePdfController::class)->name('resumes.pdf');

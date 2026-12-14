@@ -4,7 +4,7 @@
 > Fiecare fază are: scop, ce livrăm, și un **prompt gata de copiat** pentru Claude Code.
 > Ultima actualizare: 2026-12-14 (Fazele 1–4 livrate; 5 șabloane CV + export PDF cu chirilice).
 
-**Stare faze:** ✅ Faza 1 · ✅ Faza 2 · ✅ Faza 3 · ✅ Faza 3A · ✅ Faza 4 · ⏳ Fazele 5–12
+**Stare faze:** ✅ Faza 1 · ✅ Faza 2 · ✅ Faza 3 · ✅ Faza 3A · ✅ Faza 4 · ✅ Faza 5 · ⏳ Fazele 6–12
 
 ---
 
@@ -490,7 +490,7 @@ fără erori pentru un CV demo în toate cele 3 limbi.
 - **Faza 8 (trimitere pe email)**: atașamentul PDF = `$renderer->pdf($renderer->viewModel(...))` + `fileName()`.
 - **Șablon nou** (comunitate): folder nou în `resources/views/templates/{cheie}/` cu `show.blade.php` (primește `$cv` și `$pdf`) și `pdf.blade.php` (de regulă `@include('templates._partials.pdf-document', ...)`), miniatură SVG și intrare în config. De documentat în CONTRIBUTING (Faza 12).
 
-### Faza 5 – Pagina publică + confidențialitate
+### Faza 5 – Pagina publică + confidențialitate ✅ (livrată 2026-12-14)
 ```
 Implementează /{locale}/cv/{slug} și /{locale}/cv/{slug}/pdf conform docs/PLAN.md §6:
 moduri public/link_only/private, câmpuri ascunse eliminate complet din HTML și PDF,
@@ -498,6 +498,26 @@ formular „Contactează” care trimite mesaj fără a expune emailul, previzua
 „cum mă vede un vizitator” pentru proprietar, noindex pentru link_only, hreflang între limbi.
 Teste Pest care verifică explicit că email/telefon/adresă NU apar în răspuns când sunt ascunse.
 ```
+
+**Livrat în Faza 5 (2026-12-14):**
+- **Rute publice** (`PublicResumeController`): `GET /{locale}/cv/{slug}` (pagina), `GET /{locale}/cv/{slug}/pdf` (PDF public, `?download=1` pentru descărcare, limită `CV_PUBLIC_PDF_PER_MINUTE`=20/min pe IP), `GET /cv/{slug}/photo` (fotografia, doar dacă `show_photo`), `POST /{locale}/cv/{slug}/contact` (formularul „Contactează”), `GET /cv/{slug}` (redirect la limba principală). Limba din URL e și limba interfeței; o limbă neactivată în CV face redirect la limba principală.
+- **Moduri** (§6): `public` și `link_only` se deschid de oricine are linkul, `private` dă 404 (inclusiv PDF și fotografie). CV-urile șterse și cele ale conturilor suspendate dau 404. Proprietarul (și adminul, pentru moderare) văd orice mod, cu o bară care spune ce văd vizitatorii.
+- **Date ascunse**: pagina și PDF-ul folosesc `ResumeRenderer::viewModel(..., privacy: $resume->privacySettings())`, deci câmpurile ascunse nu ajung în HTML/PDF. Proprietarul vede implicit varianta pentru vizitatori și, cu `?full=1` (doar el), varianta completă; vizitatorii care adaugă `?full=1` primesc tot varianta filtrată.
+- **SEO**: `noindex, nofollow` (meta + antet `X-Robots-Tag`) pentru `link_only`, pentru `public` cu `hide_in_search=true` (implicit) și pentru varianta completă a proprietarului. `hreflang` pentru fiecare limbă activată + `x-default` (limba principală), `canonical`, Open Graph fără fotografie. `Cache-Control: private, no-store` (date personale).
+- **„Contactează”**: apare când emailul e ascuns. Formular fără JS (nume, email, mesaj 10–3000 caractere, câmp capcană pentru roboți), limită 5 mesaje/oră pe CV și 20/zi pe IP (`CV_CONTACT_PER_HOUR`, `CV_CONTACT_PER_DAY`). Notificarea `ResumeContactMessage` pleacă la emailul contului, în limba persoanei, cu `Reply-To` = vizitatorul; textul e escapat, fără Markdown (nu se pot injecta linkuri). Vizitatorul nu vede nicio adresă a persoanei.
+- **Setări** `/resumes/{id}/privacy` (`pages::resumes.privacy`): modul (3 opțiuni), comutatoare pentru email, telefon, adresă, data nașterii, fotografie, numele complet, „ascunde de motoarele de căutare”; previzualizare live „cum mă vede un vizitator” cu setările nesalvate, în orice limbă a CV-ului; linkurile publice per limbă (cu copiere). În editor: insigna modului, butoanele „Vezi ca vizitator” și „Confidențialitate”; în lista de CV-uri: insigna modului și linkurile.
+- **Model**: `Resume::privacySettings()`, `mode()`, `shows()`, `isIndexable()`, `isVisibleToVisitors()`, `publicLocale()`; `is_published`/`published_at` se sincronizează automat cu modul (evenimentul `saving`). Un CV duplicat pornește privat (păstrează comutatoarele). Factory: `->published($mode, $privacy)`. CV-ul demo din seeder e public (contactele ascunse), ca pagina publică să poată fi văzută imediat: `/ro/cv/{slug}`.
+- **Teste** (253 în total): `tests/Feature/Resumes/PublicResumeTest.php` (moduri, 404-uri, redirect limbă, email/telefon/adresă/data nașterii absente din HTML și din textul PDF, nume cu inițială, fotografie, hreflang, cache, contact: trimitere, escaping, validare, capcană, limită, limba emailului) și `ResumePrivacyTest.php` (setări, acces, previzualizare, linkuri, duplicare, insigne). E2E Playwright desktop + mobil: `qa/e2e-faza5.js` în fișierele proiectului (77 de pași: moduri, câmpuri absente din HTML, limbi, PDF, contact cu email verificat în log, variantă completă, 404 la privat).
+
+**Decizii și abateri în Faza 5:**
+- `hide_in_search` înseamnă deocamdată „fără indexare în motoarele de căutare” (noindex); când va exista căutarea internă de candidați, aceeași setare îi va exclude și de acolo.
+- Contorizarea vizualizărilor (`resume_views`) rămâne în Faza 7, conform planului; `PublicResumeController::show()` este locul unde se înregistrează vizita.
+- Butonul „Contactează” apare când emailul e ascuns (dacă emailul e vizibil, vizitatorul scrie direct).
+
+**De știut pentru fazele următoare:**
+- **Faza 6**: selectorul de limbă de pe pagina publică arată deja doar limbile activate, iar o limbă dezactivată face redirect la limba principală.
+- **Faza 7**: înregistrează vizita în `show()` doar când `! $canManage` (excluderea proprietarului) și pe răspunsul 200; PDF-ul public poate număra separat.
+- **Faza 8**: „include datele de contact” per trimitere = link semnat temporar către pagina publică; în controller se poate trata ca `$full` când semnătura e validă.
 
 ### Faza 6 – Traduceri CV
 ```

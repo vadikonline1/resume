@@ -440,9 +440,14 @@ new class extends Component {
                 <flux:breadcrumbs.item>{{ $resume->title }}</flux:breadcrumbs.item>
             </flux:breadcrumbs>
             <flux:heading size="xl" level="1" class="truncate" data-test="resume-heading">{{ $resume->title }}</flux:heading>
-            <flux:text class="truncate">{{ __('Public address') }}: <span class="font-mono" data-test="resume-slug">/cv/{{ $resume->slug }}</span></flux:text>
+            <flux:text class="flex min-w-0 flex-wrap items-center gap-2">
+                <x-resume-mode-badge :mode="$resume->mode()" />
+                <span class="truncate">{{ __('Public address') }}: <span class="font-mono" data-test="resume-slug">/cv/{{ $resume->slug }}</span></span>
+            </flux:text>
         </div>
         <div class="flex flex-wrap items-center gap-2">
+            <flux:button size="sm" icon="eye" :href="route('resumes.public', ['locale' => $editLocale, 'slug' => $resume->slug])" target="_blank" data-test="resume-view-public">{{ __('View as visitor') }}</flux:button>
+            <flux:button size="sm" icon="shield-check" :href="route('resumes.privacy', $resume)" wire:navigate data-test="resume-privacy">{{ __('Privacy') }}</flux:button>
             @if (count($resume->enabled_locales) > 1)
                 <flux:select wire:model.live="editLocale" size="sm" class="w-40" :aria-label="__('Editing language')" data-test="edit-locale">
                     @foreach ($resume->enabled_locales as $code)
@@ -526,7 +531,7 @@ new class extends Component {
                         @endif
                     </div>
 
-                    <flux:text size="sm">{{ __('Email, phone, address and date of birth are stored encrypted. You will choose what visitors see in the privacy settings.') }}</flux:text>
+                    <flux:text size="sm">{{ __('Email, phone, address and date of birth are stored encrypted.') }} <flux:link :href="route('resumes.privacy', $resume)" wire:navigate>{{ __('Choose what visitors see') }}</flux:link></flux:text>
 
                     <div>
                         <flux:button type="submit" variant="primary" data-test="personal-save">{{ __('Save') }}</flux:button>

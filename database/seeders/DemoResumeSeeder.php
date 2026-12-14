@@ -11,12 +11,13 @@ use Illuminate\Database\Seeder;
 
 /**
  * Un CV demo (RO + EN + RU) pentru contul de candidat, ca editorul să aibă conținut de la început.
+ * E public (cu datele de contact ascunse), ca pagina publică să poată fi văzută imediat.
  */
 class DemoResumeSeeder extends Seeder
 {
     public function run(User $user): void
     {
-        $resume = Resume::factory()->for($user)->create([
+        $resume = Resume::factory()->for($user)->published('public')->create([
             'title' => 'CV Developer',
             'default_locale' => 'ro',
             'enabled_locales' => ['ro', 'en', 'ru'],

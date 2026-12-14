@@ -29,6 +29,20 @@ class ResumeFactory extends Factory
     }
 
     /**
+     * CV vizibil pentru vizitatori, cu setările de confidențialitate date.
+     *
+     * @param  array<string, mixed>  $privacy
+     */
+    public function published(string $mode = 'public', array $privacy = []): static
+    {
+        return $this->state(fn () => [
+            'privacy' => array_merge(Resume::defaultPrivacy(), ['mode' => $mode], $privacy),
+            'is_published' => $mode !== 'private',
+            'published_at' => $mode !== 'private' ? now() : null,
+        ]);
+    }
+
+    /**
      * CV cu antet și secțiunile implicite.
      */
     public function initialized(): static

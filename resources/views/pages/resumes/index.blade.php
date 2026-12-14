@@ -126,6 +126,10 @@ new #[Title('My CVs')] class extends Component {
                             <flux:button size="sm" variant="ghost" icon="ellipsis-horizontal" :aria-label="__('Actions')" data-test="resume-actions" />
                             <flux:menu>
                                 <flux:menu.item icon="pencil-square" :href="route('resumes.edit', $resume)" wire:navigate>{{ __('Edit') }}</flux:menu.item>
+                                <flux:menu.item icon="shield-check" :href="route('resumes.privacy', $resume)" wire:navigate data-test="resume-privacy-link">{{ __('Privacy') }}</flux:menu.item>
+                                @if ($resume->mode() !== 'private')
+                                    <flux:menu.item icon="eye" :href="route('resumes.public', ['locale' => $resume->default_locale, 'slug' => $resume->slug])" target="_blank">{{ __('Open public page') }}</flux:menu.item>
+                                @endif
                                 @if ($this->canCreate)
                                     <flux:menu.item icon="document-duplicate" wire:click="duplicate({{ $resume->id }})" data-test="resume-duplicate">{{ __('Duplicate') }}</flux:menu.item>
                                 @endif
@@ -137,7 +141,7 @@ new #[Title('My CVs')] class extends Component {
                         @foreach ($resume->enabled_locales as $code)
                             <flux:badge size="sm" :color="$code === $resume->default_locale ? 'blue' : 'zinc'">{{ strtoupper($code) }}</flux:badge>
                         @endforeach
-                        <flux:badge size="sm" color="zinc" icon="lock-closed">{{ __('Private') }}</flux:badge>
+                        <x-resume-mode-badge :mode="$resume->mode()" />
                         <span class="text-zinc-500">{{ trans_choice(':count section|:count sections', $resume->sections_count) }}</span>
                     </div>
                     <flux:text size="sm" class="mt-auto">{{ __('Updated :date', ['date' => $resume->updated_at?->diffForHumans()]) }}</flux:text>

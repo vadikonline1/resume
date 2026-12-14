@@ -9,7 +9,7 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
 
 /**
  * Fotografia din CV stă pe discul privat; aici o vede proprietarul (sau adminul).
- * Pagina publică a CV-ului (Faza 5) o va servi respectând setarea „show_photo”.
+ * Pagina publică o servește prin PublicResumeController::photo(), respectând setarea „show_photo”.
  */
 class ResumePhotoController extends Controller
 {

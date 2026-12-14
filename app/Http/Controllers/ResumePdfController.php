@@ -10,7 +10,7 @@ use Illuminate\Support\Facades\Gate;
 
 /**
  * PDF-ul CV-ului pentru proprietar (date complete), cu șablonul ales, în limba cerută (?lang=ro|ru|en).
- * PDF-ul public, care respectă confidențialitatea, vine în Faza 5 (/{locale}/cv/{slug}/pdf).
+ * PDF-ul public, care respectă confidențialitatea, e în PublicResumeController (/{locale}/cv/{slug}/pdf).
  */
 class ResumePdfController extends Controller
 {

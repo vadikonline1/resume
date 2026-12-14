@@ -30,7 +30,7 @@ use Illuminate\Support\Str;
  * @property list<string> $enabled_locales
  * @property bool $is_published
  * @property CarbonImmutable|null $published_at
- * @property array<string, mixed> $privacy
+ * @property array<string, mixed>|null $privacy
  * @property string|null $photo_path
  * @property CarbonImmutable|null $created_at
  * @property CarbonImmutable|null $updated_at
@@ -47,6 +47,12 @@ class Resume extends Model
 
     public const SLUG_PATTERN = '/^[a-z0-9]+(?:-[a-z0-9]+)*$/';
 
+    /** Modurile de vizibilitate din docs/PLAN.md §6. */
+    public const MODES = ['public', 'link_only', 'private'];
+
+    /** Comutatoarele de confidențialitate (true = vizibil pentru vizitatori). */
+    public const PRIVACY_FLAGS = ['show_email', 'show_phone', 'show_address', 'show_birth_date', 'show_photo', 'show_last_name', 'hide_in_search'];
+
     protected static function booted(): void
     {
         static::creating(function (Resume $resume): void {
@@ -57,6 +63,15 @@ class Resume extends Model
 
             if (blank($resume->slug)) {
                 $resume->slug = static::uniqueSlug($resume->user->name ?? $resume->title);
+            }
+        });
+
+        // is_published urmează modul: „public” și „link_only” sunt publicate, „private” nu.
+        static::saving(function (Resume $resume): void {
+            $resume->is_published = $resume->mode() !== 'private';
+
+            if ($resume->is_published && $resume->published_at === null) {
+                $resume->published_at = now();
             }
         });
 
@@ -97,6 +112,56 @@ class Resume extends Model
             'show_last_name' => true,
             'hide_in_search' => true,
         ];
+    }
+
+    /**
+     * Setările de confidențialitate complete (valorile lipsă iau valorile implicite).
+     *
+     * @return array<string, mixed>
+     */
+    public function privacySettings(): array
+    {
+        $privacy = array_merge(static::defaultPrivacy(), $this->privacy ?? []);
+
+        if (! in_array($privacy['mode'], self::MODES, true)) {
+            $privacy['mode'] = 'private';
+        }
+
+        return $privacy;
+    }
+
+    public function mode(): string
+    {
+        return (string) $this->privacySettings()['mode'];
+    }
+
+    public function shows(string $flag): bool
+    {
+        return (bool) ($this->privacySettings()[$flag] ?? false);
+    }
+
+    /**
+     * Pagina se poate indexa doar în modul „public” și dacă persoana nu a cerut ascunderea din căutare.
+     */
+    public function isIndexable(): bool
+    {
+        return $this->mode() === 'public' && ! $this->shows('hide_in_search');
+    }
+
+    /**
+     * Vizitatorii pot deschide CV-ul (modurile „public” și „link_only”, contul activ).
+     */
+    public function isVisibleToVisitors(): bool
+    {
+        return $this->mode() !== 'private' && ! $this->user->isSuspended();
+    }
+
+    /**
+     * Limba în care se afișează CV-ul public: cea cerută dacă e activată, altfel limba principală.
+     */
+    public function publicLocale(?string $locale): string
+    {
+        return in_array($locale, $this->enabled_locales, true) ? (string) $locale : $this->default_locale;
     }
 
     /**
@@ -185,7 +250,7 @@ class Resume extends Model
             $copy = $this->replicate(['slug', 'is_published', 'published_at', 'photo_path']);
             $copy->title = $title;
             $copy->slug = static::uniqueSlug($this->user->name);
-            $copy->is_published = false;
+            $copy->privacy = array_merge($this->privacySettings(), ['mode' => 'private']);
             $copy->save();
 
             if ($this->photo_path && Storage::disk('local')->exists($this->photo_path)) {

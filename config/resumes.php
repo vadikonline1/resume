@@ -18,6 +18,16 @@ return [
     ],
 
     /*
+    | Pagina publică (docs/PLAN.md §6): limitele pe IP pentru formularul „Contactează” și PDF-ul public.
+    */
+    'contact' => [
+        'per_hour' => (int) env('CV_CONTACT_PER_HOUR', 5),
+        'per_day' => (int) env('CV_CONTACT_PER_DAY', 20),
+    ],
+
+    'public_pdf_per_minute' => (int) env('CV_PUBLIC_PDF_PER_MINUTE', 20),
+
+    /*
     | Import din LinkedIn (arhiva ZIP) și PDF (docs/PLAN.md §10A).
     | Fișierul încărcat se șterge imediat după procesare; draftul expiră după `draft_ttl_hours`.
     */
