@@ -23,5 +23,4 @@ Makefile
 docs
 *.md
 !README.md
-secrets/*
-!secrets/.gitignore
+secrets

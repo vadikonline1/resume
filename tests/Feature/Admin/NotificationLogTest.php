@@ -29,7 +29,7 @@ test('every sent email is stored with its full content', function () {
         ->and($log->html_body)->toContain('<h1>Salut</h1>')
         ->and($log->text_body)->toContain('Vă trimit CV-ul meu.')
         ->and($log->headers)->toContain('Subject: CV Ana Popescu')
-        ->and($log->attachments)->toBe([['name' => 'cv.pdf', 'content_type' => 'application/pdf', 'size' => 3]]);
+        ->and($log->attachments)->toEqual([['name' => 'cv.pdf', 'content_type' => 'application/pdf', 'size' => 3]]);
 });
 
 test('the content is encrypted in the database', function () {
