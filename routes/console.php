@@ -30,3 +30,12 @@ Schedule::command('jobs:expire')->hourly();
 
 // Jurnalul cererilor API (docs/PLAN.md §4): intrările mai vechi decât API_LOG_RETENTION_DAYS (implicit 30).
 Schedule::command('model:prune', ['--model' => [ApiRequestLog::class]])->daily();
+
+// Shared hosting (docs/PLAN.md §11.3): fără worker permanent, scheduler-ul golește coada din cron.
+// Activ doar cu QUEUE_RUN_VIA_SCHEDULER=true; în Docker worker-ul rulează ca serviciu separat.
+if (config('queue.run_via_scheduler')) {
+    Schedule::command('queue:work --stop-when-empty --max-time=50')
+        ->everyMinute()
+        ->withoutOverlapping(2)
+        ->name('queue-worker-via-scheduler');
+}

@@ -99,7 +99,10 @@ GitHub Actions rulează la fiecare push: Pint, Larastan, Pest pe matricea PHP 8.
 ## Deploy
 
 - **Docker** (implicit): vezi secțiunea de mai sus.
-- **IIS** și **shared hosting**: ghidurile vin în Faza 11 (`docs/deploy/`).
+- **IIS** (Windows, FastCGI + URL Rewrite): [`docs/deploy/iis.md`](docs/deploy/iis.md).
+- **Shared hosting** (cPanel, Apache, fără Node pe server): [`docs/deploy/shared-hosting.md`](docs/deploy/shared-hosting.md). Arhiva de release (`resume-shared-hosting-<versiune>.zip`, cu `vendor/` și `public/build/`) se atașează la fiecare tag `v*` din pagina Releases.
+
+Pe IIS și shared hosting nu există un worker permanent: un singur task/cron rulează `schedule:run` în fiecare minut, iar coada se golește din scheduler (`QUEUE_RUN_VIA_SCHEDULER=true`).
 
 ## Licență
 
