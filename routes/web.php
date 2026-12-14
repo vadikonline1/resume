@@ -1,7 +1,9 @@
 <?php
 
 use App\Enums\Locale;
+use App\Http\Controllers\HomeController;
 use App\Http\Controllers\LocaleController;
+use App\Http\Controllers\PublicJobController;
 use App\Http\Controllers\PublicResumeController;
 use App\Http\Controllers\ResumePdfController;
 use App\Http\Controllers\ResumePhotoController;
@@ -11,8 +13,14 @@ use Illuminate\Support\Facades\Route;
 $locales = implode('|', Locale::values());
 
 // Pagini publice: fără prefix (limba detectată) și cu prefix /{locale}.
-Route::view('/', 'home')->name('home');
-Route::view('{locale}', 'home')->where('locale', $locales)->name('home.localized');
+Route::get('/', HomeController::class)->name('home');
+Route::get('{locale}', HomeController::class)->where('locale', $locales)->name('home.localized');
+
+// Anunțuri companii (docs/PLAN.md §4, §10): lista și pagina fiecărui anunț publicat.
+Route::get('jobs', [PublicJobController::class, 'redirect'])->name('jobs.redirect');
+Route::get('jobs/{job}', [PublicJobController::class, 'redirectShow'])->whereNumber('job');
+Route::get('{locale}/jobs', [PublicJobController::class, 'index'])->where('locale', $locales)->name('jobs.index');
+Route::get('{locale}/jobs/{job}', [PublicJobController::class, 'show'])->where(['locale' => $locales, 'job' => '[0-9]+'])->name('jobs.show');
 
 Route::get('locale/{lang}', LocaleController::class)
     ->where('lang', $locales)
@@ -57,6 +65,9 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::middleware('role:company')->prefix('company')->group(function () {
         Route::livewire('/', 'pages::company.profile')->name('company.profile');
         Route::livewire('members', 'pages::company.members')->name('company.members');
+        Route::livewire('jobs', 'pages::company.jobs.index')->name('company.jobs');
+        Route::livewire('jobs/create', 'pages::company.jobs.form')->name('company.jobs.create');
+        Route::livewire('jobs/{job}/edit', 'pages::company.jobs.form')->name('company.jobs.edit');
     });
 
     // Administrare
@@ -65,6 +76,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::livewire('users', 'pages::admin.users')->name('admin.users');
         Route::livewire('companies', 'pages::admin.companies')->name('admin.companies');
         Route::livewire('companies/{company}', 'pages::admin.company')->name('admin.companies.show');
+        Route::livewire('jobs', 'pages::admin.jobs')->name('admin.jobs');
     });
 });
 

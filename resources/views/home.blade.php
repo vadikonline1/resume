@@ -17,6 +17,7 @@
                 <nav class="flex items-center gap-2" aria-label="{{ __('Main') }}">
                     <a href="#features" class="hidden px-3 py-2 text-sm text-zinc-600 hover:text-zinc-900 sm:inline dark:text-zinc-400 dark:hover:text-white">{{ __('Features') }}</a>
                     <a href="#how-it-works" class="hidden px-3 py-2 text-sm text-zinc-600 hover:text-zinc-900 sm:inline dark:text-zinc-400 dark:hover:text-white">{{ __('How it works') }}</a>
+                    <a href="#jobs" class="hidden px-3 py-2 text-sm text-zinc-600 hover:text-zinc-900 md:inline dark:text-zinc-400 dark:hover:text-white">{{ __('Job postings') }}</a>
                     <a href="#companies" class="hidden px-3 py-2 text-sm text-zinc-600 hover:text-zinc-900 md:inline dark:text-zinc-400 dark:hover:text-white">{{ __('For companies') }}</a>
 
                     <x-locale-switcher />
@@ -159,6 +160,43 @@
                             </li>
                         @endforeach
                     </ol>
+                </div>
+            </section>
+
+            {{-- Latest job postings (docs/PLAN.md Faza 9) --}}
+            <section id="jobs" class="border-t border-zinc-200 bg-zinc-50 py-16 dark:border-zinc-800 dark:bg-zinc-950/40" data-test="home-jobs">
+                <div class="mx-auto max-w-6xl px-6">
+                    <div class="flex flex-wrap items-end justify-between gap-4">
+                        <div>
+                            <h2 class="text-3xl font-semibold tracking-tight text-zinc-900 dark:text-white">{{ __('Latest job postings') }}</h2>
+                            <p class="mt-2 text-zinc-600 dark:text-zinc-400">{{ __('Open positions from companies on the platform.') }}</p>
+                        </div>
+                        <flux:button variant="ghost" icon-trailing="arrow-right" :href="route('jobs.index', app()->getLocale())" data-test="home-jobs-all">{{ __('All job postings') }}</flux:button>
+                    </div>
+
+                    @if ($latestJobs->isEmpty())
+                        <p class="mt-8 rounded-xl border border-dashed border-zinc-300 p-8 text-center text-zinc-500 dark:border-zinc-700" data-test="home-jobs-empty">{{ __('No job postings yet.') }}</p>
+                    @else
+                        <ul class="mt-8 grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+                            @foreach ($latestJobs as $job)
+                                <li class="rounded-xl border border-zinc-200 bg-white p-5 dark:border-zinc-700 dark:bg-zinc-800" data-test="home-job-item">
+                                    <h3 class="font-semibold">
+                                        <a href="{{ route('jobs.show', ['locale' => app()->getLocale(), 'job' => $job->id]) }}" class="hover:underline">{{ $job->text('title', app()->getLocale()) }}</a>
+                                    </h3>
+                                    <p class="mt-1 text-sm text-zinc-600 dark:text-zinc-400">{{ $job->company->name }}</p>
+                                    <div class="mt-3 flex flex-wrap gap-2 text-xs">
+                                        @if ($job->location)
+                                            <flux:badge size="sm">{{ $job->location }}</flux:badge>
+                                        @endif
+                                        <flux:badge size="sm">{{ $job->remote->label() }}</flux:badge>
+                                        @if ($job->employment_type)
+                                            <flux:badge size="sm">{{ $job->employment_type->label() }}</flux:badge>
+                                        @endif
+                                    </div>
+                                </li>
+                            @endforeach
+                        </ul>
+                    @endif
                 </div>
             </section>
 

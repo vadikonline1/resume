@@ -35,10 +35,13 @@ class DatabaseSeeder extends Seeder
             'email' => 'company@example.com',
         ]);
 
-        Company::factory()->withOwner($companyUser)->create([
+        $company = Company::factory()->withOwner($companyUser)->create([
             'name' => 'Demo Company',
             'legal_name' => 'Demo Company SRL',
             'city' => 'Chișinău',
         ]);
+
+        // Anunțuri demo ale companiei (două publicate, o ciornă).
+        $this->callWith(DemoJobPostSeeder::class, ['company' => $company]);
     }
 }

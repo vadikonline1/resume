@@ -592,13 +592,32 @@ Istoric trimiteri în dashboard. Teste cu Mail::fake() și Queue::fake().
 - Lotul e refuzat în întregime dacă o adresă e blocată, ca persoana să vadă exact ce a fost exclus.
 - Nu există pixel de deschidere: „deschiderea” înseamnă vizita paginii CV-ului prin linkul din email.
 
-### Faza 9 – Anunțuri companii (UI)
+### Faza 9 – Anunțuri companii (UI) ✅ (livrată 2026-12-14)
 ```
 Implementează job_posts din docs/PLAN.md §3 și §10: CRUD în panoul companiei cu câmpuri
 traductibile, statusuri draft/published/closed, expirare automată prin scheduler, listă
 publică /{locale}/jobs cu filtre (locație, remote, tip). Moderare de către admin.
 Teste pentru policies și pentru expirare.
 ```
+
+**Livrat în Faza 9 (2026-12-14):**
+- **Tabelul `job_posts`** (migrarea `2026_12_14_600000_create_job_posts_table.php`): `title` și `description` traductibile (`{ro, ru, en}`), `remote` (`onsite|hybrid|remote`), `employment_type`, salariu (min/max + monedă din `config/jobs.php`), `apply_url`/`apply_email`, `status` (`draft|published|closed|rejected`), `moderation_note`, `published_at`, `expires_at`, soft delete. `source` și `external_id` există deja (unic pe companie), pentru upsert-ul din Faza 10.
+- **Panoul companiei** `/company/jobs`: listă cu filtru de status, creare/editare la `/company/jobs/create` și `/company/jobs/{id}/edit` (tab-uri RO/RU/EN; româna e obligatorie), acțiuni Publică/Prelungește, Închide, Șterge, link la pagina publică. Salvarea ciornei nu publică nimic.
+- **Expirare**: publicarea setează `expires_at = acum + JOBS_EXPIRY_DAYS` (implicit 30). Comanda `jobs:expire` (programată orar în `routes/console.php`, prin cron pe shared hosting) trece anunțurile expirate în „închis”. Până atunci, listarea publică exclude deja anunțurile expirate.
+- **Moderare** `/admin/jobs`: filtru pe status, respingere cu motiv obligatoriu (compania îl vede în panou), restabilire ca ciornă, închidere. Un anunț respins nu poate fi republicat de companie până nu îl restabilește moderatorul.
+- **Pagini publice** `/{locale}/jobs` (filtre: locație, mod de lucru, tip de angajare, paginare) și `/{locale}/jobs/{id}` (descriere, cum candidezi, `hreflang`, JSON-LD `JobPosting`). Fără limba cerută, anunțul cade pe română, apoi pe orice traducere, cu o notă pe pagină.
+- **Home**: secțiunea „Ultimele anunțuri de angajare” (ultimele 6 publicate) și link în meniu. Link-uri „Anunțuri” în bara laterală (pentru companii și admin, plus pentru toți utilizatorii).
+- **Seeder demo**: două anunțuri publicate și o ciornă pentru „Demo Company” (`DemoJobPostSeeder`).
+- **Teste Pest**: `tests/Unit/JobPostPolicyTest.php`, `tests/Feature/Jobs/*` (CRUD și publicare din panou, pagini publice și filtre, expirare și programare, moderare).
+
+**Decizii și abateri în Faza 9:**
+- **Statusuri**: `draft`, `published`, `closed`, `rejected`, ca în plan. Nu există stare „în așteptare moderare”: anunțul publicat apare imediat, iar moderatorul îl poate respinge. Motivul: fără coadă de aprobare, companiile nu așteaptă o zi până apare un anunț.
+- **Cine gestionează anunțurile**: orice membru al companiei creează, editează, publică și închide. Ștergerea e doar pentru proprietari. Admin-ul moderează (respinge, restabilește, închide), dar nu editează anunțurile companiilor.
+- **Verificarea companiei nu blochează publicarea**; doar afișează badge-ul „Verificată” pe anunț.
+- **Ruta publică fără prefix** (`/jobs`, `/jobs/{id}`) redirecționează spre limba vizitatorului, ca la CV-uri.
+- **Filtrul de locație** e o căutare „conține” (fără coordonate sau distanță), suficientă pentru faza UI.
+- **Inputurile de salariu** cer moneda; intervalul trebuie să fie corect. Validarea e în `JobPostForm`, nu în `FormRequest`, pentru că formularul e Livewire.
+
 
 ### Faza 10 – API pentru companii + OpenAPI
 ```

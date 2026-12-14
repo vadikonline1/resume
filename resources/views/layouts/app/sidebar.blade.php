@@ -18,6 +18,9 @@
                     <flux:sidebar.item icon="layout-grid" :href="route('dashboard')" :current="request()->routeIs('dashboard')" wire:navigate>
                         {{ __('Dashboard') }}
                     </flux:sidebar.item>
+                    <flux:sidebar.item icon="briefcase" :href="route('jobs.index', app()->getLocale())" :current="request()->routeIs('jobs.*')" data-test="nav-jobs">
+                        {{ __('Job postings') }}
+                    </flux:sidebar.item>
                 </flux:sidebar.group>
 
                 @if (auth()->user()->isPerson())
@@ -39,6 +42,9 @@
                         <flux:sidebar.item icon="users" :href="route('company.members')" :current="request()->routeIs('company.members')" wire:navigate>
                             {{ __('Members') }}
                         </flux:sidebar.item>
+                        <flux:sidebar.item icon="briefcase" :href="route('company.jobs')" :current="request()->routeIs('company.jobs*')" wire:navigate data-test="nav-company-jobs">
+                            {{ __('Job postings') }}
+                        </flux:sidebar.item>
                     </flux:sidebar.group>
                 @endif
 
@@ -52,6 +58,9 @@
                         </flux:sidebar.item>
                         <flux:sidebar.item icon="building-office" :href="route('admin.companies')" :current="request()->routeIs('admin.companies', 'admin.companies.show')" wire:navigate>
                             {{ __('Companies') }}
+                        </flux:sidebar.item>
+                        <flux:sidebar.item icon="briefcase" :href="route('admin.jobs')" :current="request()->routeIs('admin.jobs')" wire:navigate data-test="nav-admin-jobs">
+                            {{ __('Job postings') }}
                         </flux:sidebar.item>
                     </flux:sidebar.group>
                 @endcan
