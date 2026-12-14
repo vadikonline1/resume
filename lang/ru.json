@@ -931,5 +931,6 @@
     "Use the token as a Bearer header. It works only for the job postings of this company, and only while you remain a member.": "Передавайте токен в заголовке Bearer. Он работает только для вакансий этой компании и пока вы остаётесь её участником.",
     "When": "Когда",
     "Your new token": "Ваш новый токен",
-    "e.g. Production ATS": "напр. ATS, продакшн"
+    "e.g. Production ATS": "напр. ATS, продакшн",
+    "name": "Имя"
 }

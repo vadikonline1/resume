@@ -67,8 +67,12 @@ class AppServiceProvider extends ServiceProvider
         RateLimiter::for('resume-pdf', fn (Request $request) => Limit::perMinute((int) config('resumes.public_pdf_per_minute', 20))->by((string) $request->ip()));
 
         // API-ul companiilor: limita pe token (nu pe IP), după autentificare.
-        RateLimiter::for('api-company', fn (Request $request) => Limit::perMinute((int) config('api.rate_limit.company_per_minute'))
-            ->by('api-token:'.($request->user()?->currentAccessToken()?->getKey() ?? $request->ip())));
+        RateLimiter::for('api-company', function (Request $request) {
+            $token = $request->user()?->currentAccessToken();
+            $key = $token instanceof ApiToken ? 'token:'.$token->getKey() : 'ip:'.$request->ip();
+
+            return Limit::perMinute((int) config('api.rate_limit.company_per_minute'))->by('api-company:'.$key);
+        });
 
         // Anunțurile publice din API: limita pe IP.
         RateLimiter::for('api-public', fn (Request $request) => Limit::perMinute((int) config('api.rate_limit.public_per_minute'))->by('api-public:'.$request->ip()));

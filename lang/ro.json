@@ -931,5 +931,6 @@
     "Use the token as a Bearer header. It works only for the job postings of this company, and only while you remain a member.": "Trimite tokenul în antetul Bearer. Funcționează doar pentru anunțurile acestei companii și cât timp rămâi membru.",
     "When": "Când",
     "Your new token": "Noul tău token",
-    "e.g. Production ATS": "ex. ATS producție"
+    "e.g. Production ATS": "ex. ATS producție",
+    "name": "nume"
 }

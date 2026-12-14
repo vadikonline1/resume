@@ -931,5 +931,6 @@
     "Use the token as a Bearer header. It works only for the job postings of this company, and only while you remain a member.": "Use the token as a Bearer header. It works only for the job postings of this company, and only while you remain a member.",
     "When": "When",
     "Your new token": "Your new token",
-    "e.g. Production ATS": "e.g. Production ATS"
+    "e.g. Production ATS": "e.g. Production ATS",
+    "name": "name"
 }
