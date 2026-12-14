@@ -81,7 +81,10 @@ jobs:
 
       - name: Print generated document (for the committed copy)
         if: failure()
-        run: base64 -w0 public/openapi.json | fold -w 200
+        run: |
+          echo "BEGIN_OPENAPI_B64"
+          base64 -w0 public/openapi.json | fold -w 200
+          echo "END_OPENAPI_B64"
 
   tests:
     name: Pest (PHP ${{ matrix.php }} · ${{ matrix.db }})

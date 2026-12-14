@@ -32,7 +32,7 @@ test('an owner creates a token that works for the API and is shown once', functi
 
     $plain = html_entity_decode($matches[1]);
 
-    $this->getJson('/api/v1/jobs', ['Authorization' => 'Bearer '.$plain, 'Accept' => 'application/json'])->assertOk();
+    $this->getJson('/api/v1/jobs', apiAuth($plain))->assertOk();
 
     // La următoarea interacțiune tokenul nu mai apare în pagină.
     $component->call('revoke', $token->id);
@@ -94,7 +94,7 @@ test('revoking a token stops the integration at once', function () {
 
     expect(ApiToken::count())->toBe(0);
 
-    $this->getJson('/api/v1/jobs', ['Authorization' => 'Bearer '.$plain])->assertUnauthorized();
+    $this->getJson('/api/v1/jobs', apiAuth($plain))->assertUnauthorized();
 });
 
 test('a member cannot see or manage the company tokens', function () {
