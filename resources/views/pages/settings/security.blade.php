@@ -211,6 +211,7 @@ new #[Title('Security settings')] class extends Component {
             <section class="mt-12">
                 <flux:heading>{{ __('Two-factor authentication') }}</flux:heading>
                 <flux:subheading>{{ __('Manage your two-factor authentication settings') }}</flux:subheading>
+                <flux:heading size="sm" class="mt-4">{{ __('Authenticator app') }}</flux:heading>
 
                 <div class="flex flex-col w-full mx-auto space-y-6 text-sm" wire:cloak>
                     @if ($twoFactorEnabled)
@@ -251,6 +252,10 @@ new #[Title('Security settings')] class extends Component {
                 </div>
             </section>
         @endif
+
+        <section class="mt-8">
+            <livewire:pages::settings.two-factor-methods />
+        </section>
 
         @if ($canManagePasskeys)
             <section class="mt-12">

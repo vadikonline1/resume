@@ -5,6 +5,7 @@ use App\Http\Controllers\LocaleController;
 use App\Http\Controllers\PublicResumeController;
 use App\Http\Controllers\ResumePdfController;
 use App\Http\Controllers\ResumePhotoController;
+use App\Http\Controllers\TwoFactorCodeController;
 use Illuminate\Support\Facades\Route;
 
 $locales = implode('|', Locale::values());
@@ -58,5 +59,11 @@ Route::middleware(['auth', 'verified'])->group(function () {
 
 // Invitație în companie: vizitatorul vede opțiunile de login/înregistrare.
 Route::livewire('invitations/{token}', 'pages::invitations.show')->name('invitations.show');
+
+// Pasul doi la login cu cod pe email sau Telegram (aplicația TOTP rămâne pe ruta Fortify).
+Route::middleware(['guest', 'throttle:two-factor'])->prefix('two-factor-code')->group(function () {
+    Route::post('send', [TwoFactorCodeController::class, 'send'])->name('two-factor.code.send');
+    Route::post('verify', [TwoFactorCodeController::class, 'verify'])->name('two-factor.code.verify');
+});
 
 require __DIR__.'/settings.php';

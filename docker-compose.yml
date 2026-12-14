@@ -29,6 +29,9 @@ x-app-env: &app-env
   ADMIN_NAME: ${ADMIN_NAME:-Administrator}
   ADMIN_EMAIL: ${ADMIN_EMAIL:-}
   ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}
+  # Bot Telegram pentru codurile 2FA (opțional)
+  TELEGRAM_BOT_TOKEN: ${TELEGRAM_BOT_TOKEN:-}
+  TELEGRAM_BOT_USERNAME: ${TELEGRAM_BOT_USERNAME:-}
   # Import CV (Faza 3A): extractor AI opțional; gol = doar parserul propriu.
   CV_IMPORT_AI_DRIVER: ${CV_IMPORT_AI_DRIVER:-}
   CV_IMPORT_AI_MODEL: ${CV_IMPORT_AI_MODEL:-}

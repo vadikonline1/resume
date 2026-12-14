@@ -65,6 +65,40 @@ new #[Title('Users')] class extends Component {
         Flux::toast(variant: 'success', text: __('Role of :name changed to :role.', ['name' => $target->name, 'role' => $target->role->label()]));
     }
 
+    /**
+     * Administratorul confirmă manual adresa de email (de ex. dacă utilizatorul nu primește linkul).
+     */
+    public function verifyEmail(int $userId): void
+    {
+        $target = User::findOrFail($userId);
+        $this->authorize('changeRole', $target);
+
+        if (! $target->hasVerifiedEmail()) {
+            $target->forceFill(['email_verified_at' => now()])->save();
+        }
+
+        Flux::toast(variant: 'success', text: __('Email of :name confirmed manually.', ['name' => $target->name]));
+    }
+
+    /**
+     * Dezactivează toate metodele 2FA ale utilizatorului (de ex. dacă și-a pierdut telefonul).
+     */
+    public function resetTwoFactor(int $userId): void
+    {
+        $target = User::findOrFail($userId);
+        $this->authorize('changeRole', $target);
+
+        $target->forceFill([
+            'two_factor_secret' => null,
+            'two_factor_recovery_codes' => null,
+            'two_factor_confirmed_at' => null,
+            'two_factor_email_enabled_at' => null,
+            'two_factor_telegram_enabled_at' => null,
+        ])->save();
+
+        Flux::toast(variant: 'success', text: __('Two-factor authentication was reset for :name.', ['name' => $target->name]));
+    }
+
     public function toggleSuspension(int $userId): void
     {
         $target = User::findOrFail($userId);
@@ -150,6 +184,12 @@ new #[Title('Users')] class extends Component {
                                         @endforeach
                                     </flux:menu.group>
                                     <flux:menu.separator />
+                                    @if (! $user->hasVerifiedEmail())
+                                        <flux:menu.item icon="check-badge" wire:click="verifyEmail({{ $user->id }})" data-test="user-verify-email-{{ $user->id }}">{{ __('Confirm email manually') }}</flux:menu.item>
+                                    @endif
+                                    @if ($user->requiresTwoFactor())
+                                        <flux:menu.item icon="shield-exclamation" wire:click="resetTwoFactor({{ $user->id }})" wire:confirm="{{ __('Turn off two-factor authentication for :name?', ['name' => $user->name]) }}" data-test="user-reset-2fa-{{ $user->id }}">{{ __('Reset two-factor authentication') }}</flux:menu.item>
+                                    @endif
                                     @if ($user->isSuspended())
                                         <flux:menu.item icon="lock-open" wire:click="toggleSuspension({{ $user->id }})">{{ __('Reactivate') }}</flux:menu.item>
                                     @else
