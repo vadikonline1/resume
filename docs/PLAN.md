@@ -519,7 +519,7 @@ Teste Pest care verifică explicit că email/telefon/adresă NU apar în răspun
 - **Faza 7**: înregistrează vizita în `show()` doar când `! $canManage` (excluderea proprietarului) și pe răspunsul 200; PDF-ul public poate număra separat.
 - **Faza 8**: „include datele de contact” per trimitere = link semnat temporar către pagina publică; în controller se poate trata ca `$full` când semnătura e validă.
 
-### Faza 6 – Traduceri CV
+### Faza 6 – Traduceri CV ✅ (livrată 2026-12-14)
 ```
 Construiește editorul de traduceri din docs/PLAN.md §7: setare enabled_locales și
 default_locale per CV, vizualizare alăturată limbă sursă / limbă țintă pe fiecare câmp,
@@ -527,6 +527,17 @@ procent de completare per limbă, fallback configurabil (limba implicită sau as
 Selectorul de limbă de pe pagina publică arată doar limbile activate. Teste pentru fallback
 și pentru limbile dezactivate (404 sau redirect la limba implicită).
 ```
+
+**Livrat în Faza 6 (2026-12-14):**
+- **Editorul de traduceri** `/resumes/{id}/translate` (`pages::resumes.translate`, doar proprietarul): toate câmpurile traductibile ale CV-ului (titlul profesional, titlurile secțiunilor, titlu/subtitlu/localitate/descriere ale elementelor), grupate pe secțiuni, cu textul din limba sursă în stânga și câmpul din limba țintă în dreapta (stivuite pe mobil). Fiecare câmp se salvează la ieșirea din el (`wire:model.live.blur`), fără HTML, cu aceleași lungimi maxime ca editorul; câmpurile obligatorii nu se pot goli în limba principală. Butoane: „Copiază originalul”, inversarea limbilor, filtrul „Doar netraduse”. `?lang=en` deschide direct limba țintă.
+- **Procent de completare** (`App\Resumes\ResumeTranslations::completion()`): câmpurile cu text în limba principală care au text și în limba țintă; limba principală e mereu 100%, rotunjire în jos (100% doar când chiar totul e tradus). Apare pe pagina de traduceri (bare de progres), în antetul editorului și pe cardurile din lista de CV-uri (componenta `<x-resume-completion>`, ex. „EN 80%”, cu link la traducere).
+- **Fallback configurabil**: coloană nouă `resumes.translation_fallback` (`default` | `hide`, migrarea `2026_12_14_300000`), setată din pagina de traduceri sau din „Setări”. `default` = câmpul netradus afișează textul din limba principală (ca până acum); `hide` = câmpul lipsește din varianta în altă limbă, iar elementele al căror câmp principal (titlul, sau textul la „Despre mine”) nu e tradus dispar cu totul. Se aplică în `ResumeViewModel`, deci în previzualizare, pagina publică și PDF.
+- Limbile activate și limba principală se setează în continuare din „Setări” (editor); selectorul de pe pagina publică și `hreflang` arată doar limbile activate, iar o limbă dezactivată face redirect la limba principală (pagină și PDF).
+- **Teste**: `tests/Feature/Resumes/ResumeTranslationsTest.php` (procente, salvare per limbă, golire, câmpuri obligatorii, lungimi, HTML, câmpuri străine, copiere, inversare, filtru, fallback implicit și „hide” în HTML/pagina publică/PDF, setarea din ambele locuri, limbi dezactivate, insigne în listă și editor, duplicare). E2E Playwright desktop + mobil: `qa/e2e-faza6.js` în fișierele proiectului.
+
+**Decizii în Faza 6:**
+- Titlurile secțiunilor standard sunt traduse automat (eticheta tipului); intră în procent doar dacă persoana le-a personalizat în limba principală. Titlul unei secțiuni personalizate netraduse cade mereu pe limba principală, și în modul `hide` (altfel secțiunea ar apărea cu eticheta generică).
+- Butonul „sugerează traducere” (serviciu extern) rămâne opțional pentru o fază ulterioară, cum spune §7.
 
 ### Faza 7 – Tracking vizualizări + dashboard
 ```

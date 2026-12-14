@@ -40,6 +40,8 @@ new class extends Component {
     /** @var list<string> */
     public array $enabledLocales = [];
 
+    public string $translationFallback = 'default';
+
     public ResumePersonalForm $personal;
 
     public ResumeItemForm $item;
@@ -124,6 +126,7 @@ new class extends Component {
             'defaultLocale' => ['required', Rule::in(Locale::values())],
             'enabledLocales' => ['required', 'array', 'min:1'],
             'enabledLocales.*' => [Rule::in(Locale::values())],
+            'translationFallback' => ['required', Rule::in(Resume::TRANSLATION_FALLBACKS)],
         ], [], [
             'title' => __('CV name'),
             'slug' => __('public address'),
@@ -138,6 +141,7 @@ new class extends Component {
             'slug' => $data['slug'],
             'default_locale' => $data['defaultLocale'],
             'enabled_locales' => array_values(array_intersect(Locale::values(), $enabled)),
+            'translation_fallback' => $data['translationFallback'],
         ]);
 
         $this->refreshResume();
@@ -378,6 +382,7 @@ new class extends Component {
         $this->slug = $resume->slug;
         $this->defaultLocale = $resume->default_locale;
         $this->enabledLocales = $resume->enabled_locales;
+        $this->translationFallback = $resume->translation_fallback;
     }
 
     private function personalModel(Resume $resume): ResumePersonal
@@ -442,12 +447,14 @@ new class extends Component {
             <flux:heading size="xl" level="1" class="truncate" data-test="resume-heading">{{ $resume->title }}</flux:heading>
             <flux:text class="flex min-w-0 flex-wrap items-center gap-2">
                 <x-resume-mode-badge :mode="$resume->mode()" />
-                <span class="truncate">{{ __('Public address') }}: <span class="font-mono" data-test="resume-slug">/cv/{{ $resume->slug }}</span></span>
+                <x-resume-completion :resume="$resume" />
+                <span class="block max-w-full truncate">{{ __('Public address') }}: <span class="font-mono" data-test="resume-slug">/cv/{{ $resume->slug }}</span></span>
             </flux:text>
         </div>
         <div class="flex flex-wrap items-center gap-2">
             <flux:button size="sm" icon="eye" :href="route('resumes.public', ['locale' => $editLocale, 'slug' => $resume->slug])" target="_blank" data-test="resume-view-public">{{ __('View as visitor') }}</flux:button>
             <flux:button size="sm" icon="shield-check" :href="route('resumes.privacy', $resume)" wire:navigate data-test="resume-privacy">{{ __('Privacy') }}</flux:button>
+            <flux:button size="sm" icon="language" :href="route('resumes.translate', $resume)" wire:navigate data-test="resume-translate">{{ __('Translations') }}</flux:button>
             @if (count($resume->enabled_locales) > 1)
                 <flux:select wire:model.live="editLocale" size="sm" class="w-40" :aria-label="__('Editing language')" data-test="edit-locale">
                     @foreach ($resume->enabled_locales as $code)
@@ -463,7 +470,11 @@ new class extends Component {
 
     @if ($editLocale !== $resume->default_locale)
         <flux:callout icon="language" color="blue" data-test="translation-mode">
-            <flux:callout.text>{{ __('You are editing the :language version. Empty fields show the main language text in the preview.', ['language' => \App\Enums\Locale::from($editLocale)->nativeName()]) }}</flux:callout.text>
+            <flux:callout.text>
+                {{ __('You are editing the :language version.', ['language' => \App\Enums\Locale::from($editLocale)->nativeName()]) }}
+                {{ $resume->hidesUntranslated() ? __('Untranslated fields are hidden in this language.') : __('Empty fields show the main language text in the preview.') }}
+                <flux:link :href="route('resumes.translate', ['resume' => $resume, 'lang' => $editLocale])" wire:navigate data-test="open-translations">{{ __('Translate side by side') }}</flux:link>
+            </flux:callout.text>
         </flux:callout>
     @endif
 
@@ -674,6 +685,10 @@ new class extends Component {
                     <flux:checkbox :value="$lang->value" :label="$lang->nativeName()" data-test="settings-locale-{{ $lang->value }}" />
                 @endforeach
             </flux:checkbox.group>
+            <flux:select wire:model="translationFallback" :label="__('When a field is not translated')" data-test="settings-fallback">
+                <flux:select.option value="default">{{ __('Show the main language text') }}</flux:select.option>
+                <flux:select.option value="hide">{{ __('Hide it') }}</flux:select.option>
+            </flux:select>
             <div class="flex justify-end gap-2">
                 <flux:modal.close>
                     <flux:button variant="ghost">{{ __('Cancel') }}</flux:button>

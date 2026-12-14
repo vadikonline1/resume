@@ -27,7 +27,7 @@ new #[Title('My CVs')] class extends Component {
     #[Computed]
     public function resumes(): Collection
     {
-        return Auth::user()->resumes()->with('personal')->withCount('sections')->latest('updated_at')->get();
+        return Auth::user()->resumes()->with(['personal', 'sections.items'])->withCount('sections')->latest('updated_at')->get();
     }
 
     #[Computed]
@@ -127,6 +127,7 @@ new #[Title('My CVs')] class extends Component {
                             <flux:menu>
                                 <flux:menu.item icon="pencil-square" :href="route('resumes.edit', $resume)" wire:navigate>{{ __('Edit') }}</flux:menu.item>
                                 <flux:menu.item icon="shield-check" :href="route('resumes.privacy', $resume)" wire:navigate data-test="resume-privacy-link">{{ __('Privacy') }}</flux:menu.item>
+                                <flux:menu.item icon="language" :href="route('resumes.translate', $resume)" wire:navigate data-test="resume-translate-link">{{ __('Translations') }}</flux:menu.item>
                                 @if ($resume->mode() !== 'private')
                                     <flux:menu.item icon="eye" :href="route('resumes.public', ['locale' => $resume->default_locale, 'slug' => $resume->slug])" target="_blank">{{ __('Open public page') }}</flux:menu.item>
                                 @endif
@@ -138,9 +139,7 @@ new #[Title('My CVs')] class extends Component {
                         </flux:dropdown>
                     </div>
                     <div class="flex flex-wrap items-center gap-2 text-sm">
-                        @foreach ($resume->enabled_locales as $code)
-                            <flux:badge size="sm" :color="$code === $resume->default_locale ? 'blue' : 'zinc'">{{ strtoupper($code) }}</flux:badge>
-                        @endforeach
+                        <x-resume-completion :resume="$resume" :link="true" />
                         <x-resume-mode-badge :mode="$resume->mode()" />
                         <span class="text-zinc-500">{{ trans_choice(':count section|:count sections', $resume->sections_count) }}</span>
                     </div>

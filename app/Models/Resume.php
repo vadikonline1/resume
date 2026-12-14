@@ -28,6 +28,7 @@ use Illuminate\Support\Str;
  * @property string|null $template_color
  * @property string $default_locale
  * @property list<string> $enabled_locales
+ * @property string $translation_fallback
  * @property bool $is_published
  * @property CarbonImmutable|null $published_at
  * @property array<string, mixed>|null $privacy
@@ -39,7 +40,7 @@ use Illuminate\Support\Str;
  * @property-read ResumePersonal|null $personal
  * @property-read Collection<int, ResumeSection> $sections
  */
-#[Fillable(['title', 'slug', 'template_key', 'template_color', 'default_locale', 'enabled_locales', 'privacy'])]
+#[Fillable(['title', 'slug', 'template_key', 'template_color', 'default_locale', 'enabled_locales', 'translation_fallback', 'privacy'])]
 class Resume extends Model
 {
     /** @use HasFactory<ResumeFactory> */
@@ -52,6 +53,12 @@ class Resume extends Model
 
     /** Comutatoarele de confidențialitate (true = vizibil pentru vizitatori). */
     public const PRIVACY_FLAGS = ['show_email', 'show_phone', 'show_address', 'show_birth_date', 'show_photo', 'show_last_name', 'hide_in_search'];
+
+    /** Ce se afișează pentru un câmp netradus (docs/PLAN.md §7): textul din limba principală sau nimic. */
+    public const TRANSLATION_FALLBACKS = ['default', 'hide'];
+
+    /** @var array<string, mixed> */
+    protected $attributes = ['translation_fallback' => 'default'];
 
     protected static function booted(): void
     {
@@ -162,6 +169,24 @@ class Resume extends Model
     public function publicLocale(?string $locale): string
     {
         return in_array($locale, $this->enabled_locales, true) ? (string) $locale : $this->default_locale;
+    }
+
+    /**
+     * Câmpurile netraduse se ascund în celelalte limbi (în loc să afișeze textul din limba principală).
+     */
+    public function hidesUntranslated(): bool
+    {
+        return $this->translation_fallback === 'hide';
+    }
+
+    /**
+     * Limbile activate, cu limba principală prima.
+     *
+     * @return list<string>
+     */
+    public function locales(): array
+    {
+        return array_values(array_unique([$this->default_locale, ...$this->enabled_locales]));
     }
 
     /**

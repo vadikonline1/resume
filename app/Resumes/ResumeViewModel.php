@@ -59,6 +59,8 @@ final class ResumeViewModel
 
         $personal = $resume->personal;
         $default = $resume->default_locale;
+        // Câmp netradus: textul din limba principală (implicit) sau nimic (setarea „hide”, docs/PLAN.md §7).
+        $fallback = ! $resume->hidesUntranslated() || $locale === $default;
 
         $headline = '';
         $name = '';
@@ -66,7 +68,7 @@ final class ResumeViewModel
         $links = [];
 
         if ($personal) {
-            $headline = (string) ($personal->getTranslation('headline', $locale, false) ?: $personal->getTranslation('headline', $default, false));
+            $headline = (string) ($personal->getTranslation('headline', $locale, false) ?: ($fallback ? $personal->getTranslation('headline', $default, false) : ''));
 
             $lastName = (string) $personal->last_name;
             if (! $show('show_last_name', true) && $lastName !== '') {
@@ -118,7 +120,9 @@ final class ResumeViewModel
                 $item->setRelation('section', $section);
 
                 return $item;
-            })->map(fn (ResumeItem $item) => self::item($item, $locale))
+            })->map(fn (ResumeItem $item) => self::item($item, $locale, $fallback))
+                // Fără fallback, un element al cărui câmp principal nu e tradus nu apare deloc.
+                ->filter(fn (array $item) => $fallback || $item[$section->type->hasField('title') ? 'title' : 'description'] !== '')
                 ->filter(fn (array $item) => $item['title'] !== '' || $item['description'] !== '' || $item['subtitle'] !== '')
                 ->values()->all());
 
@@ -206,7 +210,7 @@ final class ResumeViewModel
     /**
      * @return Item
      */
-    private static function item(ResumeItem $item, string $locale): array
+    private static function item(ResumeItem $item, string $locale, bool $fallback = true): array
     {
         $url = (string) $item->metaValue('url');
         $level = SkillLevel::tryFrom((string) $item->metaValue('level'));
@@ -226,12 +230,12 @@ final class ResumeViewModel
         };
 
         return [
-            'title' => $item->text('title', $locale),
-            'subtitle' => $item->text('subtitle', $locale),
-            'location' => $item->text('location', $locale),
+            'title' => $item->text('title', $locale, $fallback),
+            'subtitle' => $item->text('subtitle', $locale, $fallback),
+            'location' => $item->text('location', $locale, $fallback),
             'period' => $item->period(),
             'url' => self::safeUrl($url) ? $url : null,
-            'description' => $item->text('description', $locale),
+            'description' => $item->text('description', $locale, $fallback),
             'level' => $level?->label(),
             'native' => (bool) $item->metaValue('native'),
             'cefr' => $cefr,

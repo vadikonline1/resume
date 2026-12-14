@@ -36,6 +36,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::livewire('import/{import}', 'pages::resumes.import-review')->name('resumes.import.show');
         Route::livewire('{resume}/edit', 'pages::resumes.edit')->name('resumes.edit');
         Route::livewire('{resume}/privacy', 'pages::resumes.privacy')->name('resumes.privacy');
+        Route::livewire('{resume}/translate', 'pages::resumes.translate')->name('resumes.translate');
     });
     Route::get('resumes/{resume}/photo', ResumePhotoController::class)->name('resumes.photo');
     Route::get('resumes/{resume}/pdf', ResumePdfController::class)->name('resumes.pdf');
