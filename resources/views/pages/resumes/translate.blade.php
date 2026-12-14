@@ -3,6 +3,7 @@
 use App\Enums\Locale;
 use App\Models\Resume;
 use App\Resumes\ResumeTranslations;
+use App\Support\RichText;
 use Flux\Flux;
 use Livewire\Attributes\Computed;
 use Livewire\Attributes\Locked;
@@ -100,9 +101,12 @@ new class extends Component {
         abort_if($field === null, 404);
 
         $value = trim(is_string($value) ? $value : '');
+        // Descrierile vin din editorul WYSIWYG: se păstrează doar HTML-ul permis, iar limita e pe text.
+        $value = $field['multiline'] ? RichText::clean($value) : $value;
+        $length = mb_strlen($field['multiline'] ? RichText::plain($value) : $value);
         $this->touched = array_values(array_unique([...$this->touched, $key]));
 
-        if (mb_strlen($value) > $field['max']) {
+        if ($length > $field['max']) {
             $this->addError('values.'.$key, __('validation.max.string', ['attribute' => mb_strtolower($field['label']), 'max' => $field['max']]));
 
             return;
@@ -115,8 +119,8 @@ new class extends Component {
             return;
         }
 
-        // Textul se salvează fără HTML (ca în editor; șabloanele îl afișează escapat).
-        $value = trim(strip_tags($value));
+        // Câmpurile pe un rând se salvează fără HTML (șabloanele le afișează escapat).
+        $value = $field['multiline'] ? $value : trim(strip_tags($value));
         ResumeTranslations::save($this->resume, $field, $this->targetLocale, $value);
         $this->values[$key] = $value;
         $this->refreshResume();
@@ -287,7 +291,11 @@ new class extends Component {
                                 <div class="min-w-0">
                                     <flux:text size="sm" class="mb-1 font-medium">{{ $row['label'] }} <span class="font-normal text-zinc-400 md:hidden">· {{ $sourceName }}</span></flux:text>
                                     @if ($row['source'] !== '')
-                                        <p class="whitespace-pre-line break-words rounded-lg bg-zinc-50 px-3 py-2 text-sm text-zinc-800 dark:bg-zinc-800 dark:text-zinc-200" data-test="source-text">{{ $row['source'] }}</p>
+                                        @if ($row['multiline'])
+                                            <div class="rich-text-view break-words rounded-lg bg-zinc-50 px-3 py-2 text-sm text-zinc-800 dark:bg-zinc-800 dark:text-zinc-200" data-test="source-text">{!! RichText::toHtml($row['source']) !!}</div>
+                                        @else
+                                            <p class="whitespace-pre-line break-words rounded-lg bg-zinc-50 px-3 py-2 text-sm text-zinc-800 dark:bg-zinc-800 dark:text-zinc-200" data-test="source-text">{{ $row['source'] }}</p>
+                                        @endif
                                     @else
                                         <p class="rounded-lg bg-zinc-50 px-3 py-2 text-sm italic text-zinc-400 dark:bg-zinc-800" data-test="source-empty">{{ __('(empty)') }}</p>
                                     @endif
@@ -305,7 +313,7 @@ new class extends Component {
                                         </div>
                                     </div>
                                     @if ($row['multiline'])
-                                        <flux:textarea wire:model.live.blur="values.{{ $row['key'] }}" rows="4" resize="vertical" :aria-label="$row['label'].' ('.$targetName.')'" maxlength="{{ $row['max'] }}" data-test="target-input" />
+                                        <x-rich-text wire:model="values.{{ $row['key'] }}" :live="true" :show-error="false" wire:key="rich-{{ $row['key'] }}-{{ $targetLocale }}" data-test="target-input" />
                                     @else
                                         <flux:input wire:model.live.blur="values.{{ $row['key'] }}" :aria-label="$row['label'].' ('.$targetName.')'" maxlength="{{ $row['max'] }}" data-test="target-input" />
                                     @endif

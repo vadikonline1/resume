@@ -2,11 +2,14 @@
 
 namespace App\Livewire\Forms;
 
+use App\Enums\DrivingLicenceCategory;
 use App\Enums\LanguageLevel;
 use App\Enums\ResumeSectionType;
 use App\Enums\SkillLevel;
 use App\Models\ResumeItem;
 use App\Models\ResumeSection;
+use App\Support\RichText;
+use Closure;
 use Illuminate\Support\Carbon;
 use Illuminate\Validation\Rule;
 use Livewire\Form;
@@ -36,6 +39,9 @@ class ResumeItemForm extends Form
     /** @var array<string, string> */
     public array $cefr = [];
 
+    /** @var list<string> */
+    public array $categories = [];
+
     public string $start_date = '';
 
     public string $end_date = '';
@@ -63,6 +69,8 @@ class ResumeItemForm extends Form
         $this->level = (string) $item->metaValue('level');
         $this->native = (bool) $item->metaValue('native');
         $this->cefr = array_merge($this->cefr, array_map('strval', (array) ($item->metaValue('cefr') ?? [])));
+        $this->categories = DrivingLicenceCategory::sort((array) ($item->metaValue('categories') ?? []))
+            ?: DrivingLicenceCategory::parse((string) $item->getTranslation('title', $locale));
         $this->start_date = (string) $item->start_date?->format('Y-m');
         $this->end_date = (string) $item->end_date?->format('Y-m');
         $this->is_current = $item->is_current;
@@ -85,9 +93,23 @@ class ResumeItemForm extends Form
             'title' => $has('title') ? ['required', 'string', 'max:150'] : ['nullable'],
             'subtitle' => ['nullable', 'string', 'max:150'],
             'location' => ['nullable', 'string', 'max:150'],
-            'description' => $type === ResumeSectionType::Summary
-                ? ['required', 'string', 'max:3000']
-                : ['nullable', 'string', 'max:3000'],
+            // Descrierea vine din editorul WYSIWYG (HTML): limita se aplică textului, nu etichetelor.
+            'description' => [
+                $type === ResumeSectionType::Summary ? 'required' : 'nullable',
+                'string',
+                'max:20000',
+                function (string $attribute, mixed $value, Closure $fail): void {
+                    $text = RichText::plain((string) $value);
+                    if (mb_strlen($text) > 3000) {
+                        $fail(__('validation.max.string', ['attribute' => __('description'), 'max' => 3000]));
+                    }
+                    if ($text === '' && trim((string) $value) !== '' && ResumeSectionType::tryFrom($this->type) === ResumeSectionType::Summary) {
+                        $fail(__('validation.required', ['attribute' => __('description')]));
+                    }
+                },
+            ],
+            'categories' => [$has('categories') ? 'required' : 'nullable', 'array'],
+            'categories.*' => [Rule::in(DrivingLicenceCategory::values())],
             'url' => ['nullable', 'url:http,https', 'max:255'],
             'level' => ['nullable', Rule::enum(SkillLevel::class)],
             'native' => ['boolean'],
@@ -112,6 +134,7 @@ class ResumeItemForm extends Form
             'url' => __('link'),
             'level' => __('level'),
             'cefr.*' => __('level'),
+            'categories' => __('categories'),
             'start_date' => __('start date'),
             'end_date' => __('end date'),
         ];
@@ -125,9 +148,16 @@ class ResumeItemForm extends Form
         $this->validate();
         $type = $this->sectionType();
 
-        foreach (['title', 'subtitle', 'location', 'description'] as $field) {
+        foreach (['title', 'subtitle', 'location'] as $field) {
             $value = $type->hasField($field) ? trim($this->{$field}) : '';
             $item->setTranslation($field, $locale, $value);
+        }
+        $item->setTranslation('description', $locale, $type->hasField('description') ? RichText::clean($this->description) : '');
+
+        $categories = $type->hasField('categories') ? DrivingLicenceCategory::sort($this->categories) : [];
+        if ($categories !== []) {
+            // Categoriile nu se traduc; titlul le ține și ca text, pentru căutare și compatibilitate.
+            $item->setTranslations('title', array_fill_keys($item->section->resume->locales(), implode(', ', $categories)));
         }
 
         $meta = array_filter([
@@ -135,6 +165,7 @@ class ResumeItemForm extends Form
             'level' => $type->hasField('level') ? $this->level : null,
             'native' => $type->hasField('cefr') && $this->native ? true : null,
             'cefr' => $type->hasField('cefr') && ! $this->native ? array_filter($this->cefr) : null,
+            'categories' => $categories ?: null,
         ], fn ($value) => $value !== null && $value !== '' && $value !== []);
 
         $hasDates = $type->hasField('dates');

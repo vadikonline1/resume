@@ -153,3 +153,15 @@ test('the closing action closes a published posting', function () {
 
     expect($job->fresh()->status)->toBe(JobStatus::Closed);
 });
+
+test('job descriptions keep only safe formatting', function () {
+    Livewire::actingAs($this->owner)
+        ->test('pages::company.jobs.form')
+        ->set('form.title.ro', 'Designer')
+        ->set('form.description.ro', '<div>Cerințe:</div><ul><li>Figma</li></ul><script>alert(1)</script><a href="javascript:x()">rău</a>')
+        ->call('save')
+        ->assertHasNoErrors();
+
+    expect(JobPost::query()->where('company_id', $this->company->id)->firstOrFail()->getTranslation('description', 'ro'))
+        ->toBe('<div>Cerințe:</div><ul><li>Figma</li></ul>rău');
+});

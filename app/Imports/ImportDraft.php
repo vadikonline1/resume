@@ -211,6 +211,11 @@ class ImportDraft
             }
         }
 
+        if ($type === ResumeSectionType::DrivingLicence) {
+            // În editor categoriile se aleg cu bife; din import vin ca text („B, C1”), parsat la aplicare.
+            $clean['title'] = self::text($item['title'] ?? '', self::LIMITS['title'], multiline: false);
+        }
+
         if ($type->hasField('dates')) {
             $clean['start'] = DateParser::normalize($item['start'] ?? '');
             $clean['current'] = (bool) filter_var($item['current'] ?? false, FILTER_VALIDATE_BOOLEAN);

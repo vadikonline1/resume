@@ -198,7 +198,7 @@ class AiExtractor implements ImportExtractor
     {
         $types = [];
         foreach (ResumeSectionType::cases() as $type) {
-            $types[] = '- '.$type->value.': '.implode(', ', $type->fields());
+            $types[] = '- '.$type->value.': '.($type === ResumeSectionType::DrivingLicence ? 'title (the licence categories, e.g. "B, C1")' : implode(', ', $type->fields()));
         }
 
         return implode("\n", [

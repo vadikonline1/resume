@@ -1,21 +1,28 @@
 <?php
 
+use App\Enums\DrivingLicenceCategory;
 use App\Enums\LanguageLevel;
+use App\Enums\Relocation;
 use App\Enums\Locale;
 use App\Enums\ResumeSectionType;
 use App\Enums\SkillLevel;
+use App\Enums\SocialNetwork;
+use App\Enums\WorkMode;
 use App\Livewire\Forms\ResumeItemForm;
 use App\Livewire\Forms\ResumePersonalForm;
 use App\Models\Resume;
 use App\Models\ResumeItem;
 use App\Models\ResumePersonal;
 use App\Models\ResumeSection;
+use App\Resumes\ItemGroups;
 use App\Resumes\ResumeTemplates;
 use App\Support\ResumePhotoProcessor;
 use Flux\Flux;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 use Livewire\Attributes\Computed;
 use Livewire\Attributes\Locked;
 use Livewire\Component;
@@ -56,6 +63,21 @@ new class extends Component {
     public ?int $renamingSectionId = null;
 
     public string $sectionTitle = '';
+
+    /** Elementul de la care se adaugă o poziție nouă la aceeași organizație. */
+    #[Locked]
+    public ?int $groupSourceId = null;
+
+    /** Organizația editată (toate pozițiile grupului). */
+    #[Locked]
+    public ?int $groupItemId = null;
+
+    public string $groupName = '';
+
+    public string $groupLocation = '';
+
+    /** @var array<int|string, string> Competențe scrise rapid, separate prin virgulă, per secțiune. */
+    public array $quickAdd = [];
 
     public function mount(Resume $resume): void
     {
@@ -181,9 +203,9 @@ new class extends Component {
 
     // ---- Date personale și fotografie ----
 
-    public function addLink(): void
+    public function addLink(string $network = ''): void
     {
-        $this->personal->addLink();
+        $this->personal->addLink($network);
     }
 
     public function removeLink(int $index): void
@@ -191,9 +213,32 @@ new class extends Component {
         $this->personal->removeLink($index);
     }
 
+    public function addNationality(): void
+    {
+        $this->personal->addNationality();
+    }
+
+    public function removeNationality(int $index): void
+    {
+        $this->personal->removeNationality($index);
+    }
+
     public function savePersonal(): void
     {
-        $this->personal->saveTo($this->personalModel($this->resume), $this->editLocale);
+        try {
+            $this->personal->saveTo($this->personalModel($this->resume), $this->editLocale);
+        } catch (ValidationException $e) {
+            // Eroarea poate fi într-o filă ascunsă: o deschidem pe cea cu prima greșeală.
+            $field = (string) array_key_first($e->errors());
+            $this->dispatch('personal-tab', tab: match (true) {
+                str_starts_with($field, 'personal.links') => 'social',
+                (bool) preg_match('/^personal\.(nationalities|birth_date|work_modes|relocation)/', $field) => 'about',
+                default => 'contact',
+            });
+
+            throw $e;
+        }
+
         $this->touchResume();
 
         Flux::toast(variant: 'success', text: __('Personal details saved.'));
@@ -319,19 +364,54 @@ new class extends Component {
     {
         $section = $this->findSection($sectionId);
 
-        if ($section->type->isSingleItem() && $section->items->isNotEmpty()) {
+        if ($section->type->hasSingleForm() && $section->items->isNotEmpty()) {
             $this->editItem($section->items->first()->id);
 
             return;
         }
 
+        $this->groupSourceId = null;
         $this->item->start($section, null, $this->editLocale);
         Flux::modal('item-form')->show();
+    }
+
+    /**
+     * O poziție nouă la aceeași organizație: angajatorul / instituția și localitatea sunt deja completate.
+     */
+    public function addPosition(int $itemId): void
+    {
+        $source = $this->findItem($itemId);
+        abort_unless($source->section->type->groupsBySubtitle(), 404);
+
+        $this->item->start($source->section, null, $this->editLocale);
+        $this->item->subtitle = $source->text('subtitle', $this->editLocale);
+        $this->item->location = $source->text('location', $this->editLocale);
+        $this->groupSourceId = $source->id;
+
+        Flux::modal('item-form')->show();
+    }
+
+    /**
+     * La alegerea unei organizații existente din listă, localitatea se completează singură.
+     */
+    public function updatedItemSubtitle(string $value): void
+    {
+        if ($this->item->location !== '' || ! $this->item->sectionId) {
+            return;
+        }
+
+        $match = $this->findSection($this->item->sectionId)->items
+            ->first(fn (ResumeItem $entry) => mb_strtolower($entry->text('subtitle', $this->editLocale)) === mb_strtolower(trim($value)));
+
+        if ($match) {
+            $this->item->location = $match->text('location', $this->editLocale);
+        }
     }
 
     public function editItem(int $itemId): void
     {
         $item = $this->findItem($itemId);
+        $this->groupSourceId = null;
         $this->item->start($item->section, $item, $this->editLocale);
 
         Flux::modal('item-form')->show();
@@ -340,6 +420,7 @@ new class extends Component {
     public function saveItem(): void
     {
         $section = $this->findSection((int) $this->item->sectionId);
+        $source = $this->groupSourceId ? $this->findItem($this->groupSourceId) : null;
 
         if ($this->item->itemId) {
             $model = $this->findItem($this->item->itemId);
@@ -349,12 +430,161 @@ new class extends Component {
             $model->position = (int) $section->items()->max('position') + 1;
         }
 
+        $model->setRelation('section', $section);
         $this->item->saveTo($model, $this->editLocale);
+
+        if ($source && $source->section_id === $section->id
+            && mb_strtolower(trim($this->item->subtitle)) === mb_strtolower($source->text('subtitle', $this->editLocale))) {
+            // Aceeași organizație și în celelalte limbi, iar poziția nouă intră prima în grupul ei.
+            foreach ($this->resume->locales() as $code) {
+                if ($code !== $this->editLocale) {
+                    foreach (['subtitle', 'location'] as $field) {
+                        $model->setTranslation($field, $code, (string) $source->getTranslation($field, $code, false));
+                    }
+                }
+            }
+            $model->save();
+
+            $group = $this->groupOf($source);
+            $ids = $section->items()->pluck('id')->all();
+            $this->reorder($ids, $model->id, (int) array_search($group->first()->id, array_values(array_diff($ids, [$model->id])), true), ResumeItem::class);
+        }
+
+        $this->groupSourceId = null;
         $this->touchResume();
         $this->refreshResume();
 
         Flux::modal('item-form')->close();
         Flux::toast(variant: 'success', text: __('Saved.'));
+    }
+
+    /**
+     * Competențele scrise rapid („PHP, Laravel, Docker”) devin elemente; cele existente nu se dublează.
+     */
+    public function quickAddItems(int $sectionId): void
+    {
+        $section = $this->findSection($sectionId);
+        abort_unless($section->type->supportsQuickAdd(), 404);
+
+        $names = collect(preg_split('/[,;\n]+/u', (string) ($this->quickAdd[$sectionId] ?? '')) ?: [])
+            ->map(fn (string $name) => trim(preg_replace('/\s+/u', ' ', $name) ?? ''))
+            ->filter(fn (string $name) => $name !== '' && mb_strlen($name) <= 150)
+            ->unique(fn (string $name) => mb_strtolower($name));
+
+        $existing = $section->items->map(fn (ResumeItem $entry) => mb_strtolower($entry->text('title', $this->editLocale)))->all();
+        $position = (int) $section->items()->max('position');
+        $added = 0;
+
+        foreach ($names as $name) {
+            if (in_array(mb_strtolower($name), $existing, true) || $section->items()->count() >= 100) {
+                continue;
+            }
+
+            $entry = new ResumeItem;
+            $entry->section_id = $section->id;
+            $entry->position = ++$position;
+            $entry->setTranslation('title', $this->editLocale, $name);
+            $entry->save();
+            $existing[] = mb_strtolower($name);
+            $added++;
+        }
+
+        $this->quickAdd[$sectionId] = '';
+        $this->touchResume();
+        $this->refreshResume();
+
+        Flux::toast(variant: $added ? 'success' : 'warning', text: $added
+            ? trans_choice(':count skill added.|:count skills added.', $added)
+            : __('These skills are already in the list.'));
+    }
+
+    // ---- Organizații (grupuri de poziții) ----
+
+    public function editGroup(int $itemId): void
+    {
+        $item = $this->findItem($itemId);
+        abort_unless($item->section->type->groupsBySubtitle(), 404);
+
+        $this->groupItemId = $item->id;
+        $this->groupName = $item->text('subtitle', $this->editLocale);
+        $this->groupLocation = $item->text('location', $this->editLocale);
+        $this->resetValidation();
+
+        Flux::modal('edit-group')->show();
+    }
+
+    public function saveGroup(): void
+    {
+        $item = $this->findItem((int) $this->groupItemId);
+
+        $this->validate([
+            'groupName' => ['required', 'string', 'max:150'],
+            'groupLocation' => ['nullable', 'string', 'max:150'],
+        ], [], ['groupName' => $item->section->type->fieldLabel('subtitle'), 'groupLocation' => __('location')]);
+
+        foreach ($this->groupOf($item) as $entry) {
+            $entry->setTranslation('subtitle', $this->editLocale, trim($this->groupName));
+            $entry->setTranslation('location', $this->editLocale, trim($this->groupLocation));
+            $entry->save();
+        }
+
+        $this->reset('groupItemId', 'groupName', 'groupLocation');
+        $this->touchResume();
+        $this->refreshResume();
+
+        Flux::modal('edit-group')->close();
+        Flux::toast(variant: 'success', text: __('Saved.'));
+    }
+
+    /**
+     * Mută un grup întreg (toate pozițiile de la aceeași organizație). Apelat de wire:sort.
+     */
+    public function sortGroups(int $itemId, int $position): void
+    {
+        $item = $this->findItem($itemId);
+        $groups = ItemGroups::for($item->section, $this->resume->default_locale);
+        $moved = $groups->first(fn (Collection $group) => $group->contains('id', $item->id));
+        $rest = $groups->reject(fn (Collection $group) => $group->contains('id', $item->id))->values()->all();
+        array_splice($rest, max(0, min($position, count($rest))), 0, [$moved]);
+
+        $this->savePositions(collect($rest)->flatten(1)->pluck('id')->all());
+    }
+
+    /**
+     * Mută o poziție în interiorul grupului ei. $position e relativ la grup.
+     */
+    public function sortGroupItems(int $itemId, int $position): void
+    {
+        $item = $this->findItem($itemId);
+        $group = $this->groupOf($item);
+        $ids = $item->section->items->pluck('id')->all();
+        $start = (int) array_search($group->first()->id, $ids, true);
+
+        $this->reorder($ids, $item->id, $start + max(0, min($position, $group->count() - 1)), ResumeItem::class);
+        $this->refreshResume();
+    }
+
+    /**
+     * @return Collection<int, ResumeItem>
+     */
+    private function groupOf(ResumeItem $item): Collection
+    {
+        return ItemGroups::of($item, $this->resume->default_locale);
+    }
+
+    /**
+     * @param  list<int>  $ids
+     */
+    private function savePositions(array $ids): void
+    {
+        DB::transaction(function () use ($ids): void {
+            foreach ($ids as $index => $id) {
+                ResumeItem::whereKey($id)->update(['position' => $index]);
+            }
+        });
+
+        $this->touchResume();
+        $this->refreshResume();
     }
 
     public function deleteItem(int $itemId): void
@@ -512,8 +742,22 @@ new class extends Component {
                     </div>
                 </div>
 
-                <form wire:submit="savePersonal" class="flex flex-col gap-4">
-                    <div class="grid gap-4 sm:grid-cols-2">
+                <form wire:submit="savePersonal" novalidate class="flex flex-col gap-4" x-data="{ tab: 'contact' }" x-on:personal-tab.window="tab = $event.detail.tab">
+                    {{-- File: date de contact, despre mine, social media (un singur buton de salvare). --}}
+                    <div class="flex gap-1 overflow-x-auto border-b border-zinc-200 dark:border-zinc-700" role="tablist">
+                        @foreach (['contact' => __('Contact details'), 'about' => __('About me'), 'social' => __('Social media')] as $tabKey => $tabLabel)
+                            <button type="button" role="tab" x-on:click="tab = '{{ $tabKey }}'" :aria-selected="tab === '{{ $tabKey }}'" data-test="personal-tab-{{ $tabKey }}"
+                                :class="tab === '{{ $tabKey }}' ? 'border-zinc-800 text-zinc-900 dark:border-white dark:text-white' : 'border-transparent text-zinc-500 hover:text-zinc-700 dark:hover:text-zinc-300'"
+                                class="-mb-px shrink-0 whitespace-nowrap border-b-2 px-3 py-2 text-sm font-medium">
+                                {{ $tabLabel }}
+                                @if ($tabKey === 'social' && count($personal->links))
+                                    <span class="ms-1 text-xs text-zinc-400">{{ count($personal->links) }}</span>
+                                @endif
+                            </button>
+                        @endforeach
+                    </div>
+
+                    <div x-show="tab === 'contact'" class="grid gap-4 sm:grid-cols-2" role="tabpanel">
                         <flux:input wire:model="personal.first_name" :label="__('First name')" required data-test="personal-first-name" />
                         <flux:input wire:model="personal.last_name" :label="__('Last name')" data-test="personal-last-name" />
                         <flux:input wire:model="personal.headline" :label="__('Headline')" :placeholder="__('e.g. Senior PHP developer')" class="sm:col-span-2" data-test="personal-headline" />
@@ -522,22 +766,70 @@ new class extends Component {
                         <flux:input wire:model="personal.address" :label="__('Address')" class="sm:col-span-2" />
                         <flux:input wire:model="personal.city" :label="__('City')" />
                         <flux:input wire:model="personal.country" :label="__('Country')" />
-                        <flux:input wire:model="personal.nationality" :label="__('Nationality')" />
-                        <flux:input wire:model="personal.birth_date" type="date" :label="__('Date of birth')" />
                     </div>
 
-                    <div class="flex flex-col gap-2">
-                        <flux:label>{{ __('Links') }}</flux:label>
-                        @foreach ($personal->links as $index => $link)
-                            <div class="flex items-start gap-2" wire:key="link-{{ $index }}">
-                                <flux:input wire:model="personal.links.{{ $index }}.label" :placeholder="__('LinkedIn, GitHub, portfolio...')" class="w-28 shrink-0 sm:w-40" :aria-label="__('Link name')" />
-                                <flux:input wire:model="personal.links.{{ $index }}.url" type="url" placeholder="https://" class="min-w-0 flex-1" :aria-label="__('Link address')" />
-                                <flux:button variant="ghost" icon="x-mark" wire:click="removeLink({{ $index }})" :aria-label="__('Remove')" />
+                    <div x-show="tab === 'about'" x-cloak class="flex flex-col gap-5" role="tabpanel" data-test="personal-about">
+                        <div class="grid gap-4 sm:grid-cols-2">
+                            <div class="flex flex-col gap-2">
+                                <flux:label>{{ __('Nationality') }}</flux:label>
+                                @foreach ($personal->nationalities as $index => $value)
+                                    <div class="flex items-start gap-2" wire:key="nationality-{{ $index }}">
+                                        <flux:input wire:model="personal.nationalities.{{ $index }}" class="min-w-0 flex-1" :aria-label="__('Nationality')" :placeholder="__('e.g. Moldovan')" data-test="personal-nationality" />
+                                        @if (count($personal->nationalities) > 1)
+                                            <flux:button variant="ghost" icon="x-mark" wire:click="removeNationality({{ $index }})" :aria-label="__('Remove')" />
+                                        @endif
+                                    </div>
+                                    <flux:error name="personal.nationalities.{{ $index }}" />
+                                @endforeach
+                                @if (count($personal->nationalities) < \App\Livewire\Forms\ResumePersonalForm::MAX_NATIONALITIES)
+                                    <div>
+                                        <flux:button size="sm" variant="ghost" icon="plus" wire:click="addNationality" data-test="personal-add-nationality">{{ __('Add another nationality') }}</flux:button>
+                                    </div>
+                                @endif
                             </div>
+                            <flux:input wire:model="personal.birth_date" type="date" :label="__('Date of birth')" />
+                        </div>
+
+                        <flux:checkbox.group wire:model="personal.work_modes" :label="__('Preferred work mode')" :description="__('Choose all that suit you.')" data-test="personal-work-modes">
+                            <div class="flex flex-wrap gap-x-6 gap-y-2">
+                                @foreach (WorkMode::cases() as $mode)
+                                    <flux:checkbox :value="$mode->value" :label="$mode->label()" data-test="work-mode-{{ $mode->value }}" />
+                                @endforeach
+                            </div>
+                        </flux:checkbox.group>
+
+                        <flux:radio.group wire:model="personal.relocation" :label="__('Ready to relocate?')" data-test="personal-relocation">
+                            <flux:radio value="" :label="__('Not specified')" />
+                            @foreach (Relocation::cases() as $option)
+                                <flux:radio :value="$option->value" :label="$option->label()" data-test="relocation-{{ $option->value }}" />
+                            @endforeach
+                        </flux:radio.group>
+                    </div>
+
+                    <div x-show="tab === 'social'" x-cloak class="flex flex-col gap-3" role="tabpanel" data-test="personal-social">
+                        <flux:text size="sm">{{ __('Add your profiles. For known networks you can type just the username.') }}</flux:text>
+                        @foreach ($personal->links as $index => $link)
+                            <div class="flex flex-col gap-2 rounded-lg border border-zinc-100 p-2 sm:flex-row sm:items-start sm:border-0 sm:p-0 dark:border-zinc-700" wire:key="link-{{ $index }}" data-test="social-link">
+                                <flux:select wire:model.live="personal.links.{{ $index }}.network" class="sm:w-44 sm:shrink-0" :aria-label="__('Network')" data-test="social-network">
+                                    @foreach (SocialNetwork::cases() as $network)
+                                        <flux:select.option :value="$network->value">{{ $network->label() }}</flux:select.option>
+                                    @endforeach
+                                </flux:select>
+                                @php($base = SocialNetwork::tryFrom($link['network'])?->profileBase())
+                                <flux:input wire:model="personal.links.{{ $index }}.url" class="min-w-0 flex-1" :aria-label="__('Link address')" :placeholder="$base ? $base.__('username') : 'https://'" data-test="social-url" />
+                                @if (in_array($link['network'], ['website', 'other'], true))
+                                    <flux:input wire:model="personal.links.{{ $index }}.label" class="sm:w-36 sm:shrink-0" :placeholder="__('Name (optional)')" :aria-label="__('Link name')" />
+                                @endif
+                                <flux:button variant="ghost" icon="x-mark" wire:click="removeLink({{ $index }})" :aria-label="__('Remove')" class="self-end sm:self-auto" />
+                            </div>
+                            <flux:error name="personal.links.{{ $index }}.url" />
                         @endforeach
                         @if (count($personal->links) < \App\Livewire\Forms\ResumePersonalForm::MAX_LINKS)
-                            <div>
-                                <flux:button size="sm" variant="ghost" icon="plus" wire:click="addLink" data-test="personal-add-link">{{ __('Add link') }}</flux:button>
+                            <div class="flex flex-wrap gap-2">
+                                @foreach ([SocialNetwork::LinkedIn, SocialNetwork::GitHub, SocialNetwork::Facebook, SocialNetwork::Telegram, SocialNetwork::Website] as $quick)
+                                    <flux:button size="sm" variant="ghost" icon="plus" wire:click="addLink('{{ $quick->value }}')" data-test="personal-add-link-{{ $quick->value }}">{{ $quick->label() }}</flux:button>
+                                @endforeach
+                                <flux:button size="sm" variant="ghost" icon="plus" wire:click="addLink('other')" data-test="personal-add-link">{{ __('Other network') }}</flux:button>
                             </div>
                         @endif
                     </div>
@@ -575,7 +867,7 @@ new class extends Component {
                                     <flux:badge size="sm" color="zinc">{{ __('Hidden') }}</flux:badge>
                                 @endunless
                                 <flux:button size="sm" variant="ghost" icon="plus" wire:click="newItem({{ $section->id }})" data-test="item-add">
-                                    <span class="max-sm:hidden">{{ $section->type->isSingleItem() && $section->items->isNotEmpty() ? __('Edit') : __('Add') }}</span>
+                                    <span class="max-sm:hidden">{{ $section->type->hasSingleForm() && $section->items->isNotEmpty() ? __('Edit') : __('Add') }}</span>
                                 </flux:button>
                                 <flux:dropdown align="end">
                                     <flux:button size="sm" variant="ghost" icon="ellipsis-vertical" :aria-label="__('Actions')" data-test="section-actions" />
@@ -592,18 +884,70 @@ new class extends Component {
                                 </flux:dropdown>
                             </div>
 
-                            @if ($section->items->isNotEmpty())
+                            @if ($section->type->groupsBySubtitle() && $section->items->isNotEmpty())
+                                {{-- Pozițiile de la aceeași organizație stau împreună; grupul se mută întreg. --}}
+                                <div wire:sort="sortGroups" class="flex flex-col border-t border-zinc-100 dark:border-zinc-700" data-test="groups">
+                                    @foreach (\App\Resumes\ItemGroups::for($section, $resume->default_locale) as $group)
+                                        @php($first = $group->first())
+                                        <div wire:sort:item="{{ $first->id }}" wire:key="group-{{ $first->id }}" class="border-b border-zinc-100 last:border-b-0 dark:border-zinc-700" data-test="group">
+                                            @if ($group->count() > 1)
+                                                <div class="flex items-center gap-2 bg-zinc-50 px-3 py-2 dark:bg-zinc-900/40">
+                                                    <button type="button" wire:sort:handle class="cursor-grab touch-none p-1 text-zinc-300 hover:text-zinc-500" aria-label="{{ __('Drag to reorder') }}">
+                                                        <flux:icon.bars-2 variant="micro" />
+                                                    </button>
+                                                    <flux:icon :name="$section->type === \App\Enums\ResumeSectionType::Education ? 'building-library' : 'building-office'" variant="micro" class="text-zinc-400" />
+                                                    <span class="min-w-0 flex-1 truncate text-sm font-semibold" data-test="group-name">{{ $first->text('subtitle', $editLocale) }}@if ($first->text('location', $editLocale))<span class="font-normal text-zinc-500"> · {{ $first->text('location', $editLocale) }}</span>@endif</span>
+                                                    <flux:button size="xs" variant="ghost" icon="plus" wire:click="addPosition({{ $first->id }})" data-test="group-add-position">
+                                                        <span class="max-sm:hidden">{{ $section->type === \App\Enums\ResumeSectionType::Education ? __('Add studies') : __('Add position') }}</span>
+                                                    </flux:button>
+                                                    <flux:button size="xs" variant="ghost" icon="pencil" wire:click="editGroup({{ $first->id }})" :aria-label="__('Edit organization')" data-test="group-edit" />
+                                                </div>
+                                            @endif
+                                            <div @if ($group->count() > 1) wire:sort="sortGroupItems" @endif class="flex flex-col">
+                                                @foreach ($group as $entry)
+                                                    <div @if ($group->count() > 1) wire:sort:item="{{ $entry->id }}" @endif wire:key="item-{{ $entry->id }}" @class(['flex items-center gap-2 px-3 py-2', 'ps-8' => $group->count() > 1]) data-test="item">
+                                                        <button type="button" wire:sort:handle class="cursor-grab touch-none p-1 text-zinc-300 hover:text-zinc-500" aria-label="{{ __('Drag to reorder') }}">
+                                                            <flux:icon.bars-2 variant="micro" />
+                                                        </button>
+                                                        <button type="button" class="min-w-0 flex-1 text-start" wire:click="editItem({{ $entry->id }})">
+                                                            <span class="block truncate text-sm font-medium" data-test="item-title">{{ $entry->text('title', $editLocale) ?: __('(untitled)') }}</span>
+                                                            @php($meta = $group->count() > 1 ? [$entry->period()] : [$entry->text('subtitle', $editLocale), $entry->period()])
+                                                            @if (array_filter($meta))
+                                                                <span class="block truncate text-xs text-zinc-500">{{ collect($meta)->filter()->join(' · ') }}</span>
+                                                            @endif
+                                                        </button>
+                                                        @if ($editLocale !== $resume->default_locale && $entry->getTranslation('title', $editLocale, false) === '')
+                                                            <flux:badge size="sm" color="amber">{{ __('Not translated') }}</flux:badge>
+                                                        @endif
+                                                        @if ($group->count() === 1 && $entry->text('subtitle', $editLocale) !== '')
+                                                            <flux:button size="xs" variant="ghost" icon="plus" wire:click="addPosition({{ $entry->id }})" :aria-label="$section->type === \App\Enums\ResumeSectionType::Education ? __('Add studies') : __('Add position')" :tooltip="$section->type === \App\Enums\ResumeSectionType::Education ? __('Add studies at the same institution') : __('Add another position at this employer')" data-test="item-add-position" />
+                                                        @endif
+                                                        <flux:button size="xs" variant="ghost" icon="pencil-square" wire:click="editItem({{ $entry->id }})" :aria-label="__('Edit')" />
+                                                        <flux:button size="xs" variant="ghost" icon="trash" wire:click="deleteItem({{ $entry->id }})" wire:confirm="{{ __('Delete this entry?') }}" :aria-label="__('Delete')" data-test="item-delete" />
+                                                    </div>
+                                                @endforeach
+                                            </div>
+                                        </div>
+                                    @endforeach
+                                </div>
+                            @elseif ($section->items->isNotEmpty())
                                 <div wire:sort="sortItems" class="flex flex-col border-t border-zinc-100 dark:border-zinc-700">
                                     @foreach ($section->items as $entry)
                                         <div wire:sort:item="{{ $entry->id }}" wire:key="item-{{ $entry->id }}" class="flex items-center gap-2 border-b border-zinc-100 px-3 py-2 last:border-b-0 dark:border-zinc-700" data-test="item">
-                                            @unless ($section->type->isSingleItem())
+                                            @unless ($section->type->hasSingleForm())
                                                 <button type="button" wire:sort:handle class="cursor-grab touch-none p-1 text-zinc-300 hover:text-zinc-500" aria-label="{{ __('Drag to reorder') }}">
                                                     <flux:icon.bars-2 variant="micro" />
                                                 </button>
                                             @endunless
                                             <button type="button" class="min-w-0 flex-1 text-start" wire:click="editItem({{ $entry->id }})">
                                                 <span class="block truncate text-sm font-medium" data-test="item-title">
-                                                    {{ $section->type->hasField('title') ? ($entry->text('title', $editLocale) ?: __('(untitled)')) : \Illuminate\Support\Str::limit($entry->text('description', $editLocale), 80) }}
+                                                    @if ($section->type->hasField('categories'))
+                                                        {{ implode(', ', \App\Enums\DrivingLicenceCategory::sort((array) ($entry->metaValue('categories') ?? \App\Enums\DrivingLicenceCategory::parse($entry->text('title', $editLocale))))) ?: __('(untitled)') }}
+                                                    @elseif ($section->type->hasField('title'))
+                                                        {{ $entry->text('title', $editLocale) ?: __('(untitled)') }}
+                                                    @else
+                                                        {{ \Illuminate\Support\Str::limit(\App\Support\RichText::plain($entry->text('description', $editLocale)), 80) }}
+                                                    @endif
                                                 </span>
                                                 @if ($entry->text('subtitle', $editLocale) || $entry->period())
                                                     <span class="block truncate text-xs text-zinc-500">{{ collect([$entry->text('subtitle', $editLocale), $entry->period()])->filter()->join(' · ') }}</span>
@@ -617,6 +961,13 @@ new class extends Component {
                                         </div>
                                     @endforeach
                                 </div>
+                            @endif
+
+                            @if ($section->type->supportsQuickAdd())
+                                <form wire:submit="quickAddItems({{ $section->id }})" class="flex items-start gap-2 border-t border-zinc-100 p-3 dark:border-zinc-700" data-test="quick-add">
+                                    <flux:input wire:model="quickAdd.{{ $section->id }}" size="sm" class="min-w-0 flex-1" :placeholder="__('Add several at once: PHP, Laravel, Docker')" :aria-label="__('Add several skills at once')" data-test="quick-add-input" />
+                                    <flux:button type="submit" size="sm" icon="plus" data-test="quick-add-save">{{ __('Add') }}</flux:button>
+                                </form>
                             @endif
                         </div>
                     @endforeach
@@ -736,6 +1087,24 @@ new class extends Component {
         </form>
     </flux:modal>
 
+    {{-- Organizație (toate pozițiile din grup) --}}
+    <flux:modal name="edit-group" class="w-full max-w-md">
+        <form wire:submit="saveGroup" class="flex flex-col gap-5">
+            <div>
+                <flux:heading size="lg">{{ __('Edit organization') }}</flux:heading>
+                <flux:text>{{ __('The change applies to all positions at this organization.') }}</flux:text>
+            </div>
+            <flux:input wire:model="groupName" :label="__('Name')" required data-test="group-name-input" />
+            <flux:input wire:model="groupLocation" :label="__('Location')" :placeholder="__('City, country')" />
+            <div class="flex justify-end gap-2">
+                <flux:modal.close>
+                    <flux:button variant="ghost">{{ __('Cancel') }}</flux:button>
+                </flux:modal.close>
+                <flux:button type="submit" variant="primary" data-test="group-save">{{ __('Save') }}</flux:button>
+            </div>
+        </form>
+    </flux:modal>
+
     {{-- Element (adăugare / editare) --}}
     <flux:modal name="item-form" class="w-full max-w-2xl">
         @if ($item->type !== '')
@@ -748,7 +1117,18 @@ new class extends Component {
                         <flux:input wire:model="item.title" :label="$itemType->fieldLabel('title')" required class="{{ $itemType->hasField('subtitle') ? '' : 'sm:col-span-2' }}" data-test="item-title-input" />
                     @endif
                     @if ($itemType->hasField('subtitle'))
-                        <flux:input wire:model="item.subtitle" :label="$itemType->fieldLabel('subtitle')" data-test="item-subtitle-input" />
+                        @if ($itemType->groupsBySubtitle())
+                            {{-- Organizațiile deja folosite apar ca sugestii: aceeași organizație = aceeași grupă în CV. --}}
+                            @php($organizations = $this->resume->sections->firstWhere('id', $item->sectionId)?->items->map(fn ($entry) => $entry->text('subtitle', $editLocale))->filter()->unique()->values() ?? collect())
+                            <flux:input wire:model.blur="item.subtitle" :label="$itemType->fieldLabel('subtitle')" list="organizations-{{ $item->sectionId }}" autocomplete="off" data-test="item-subtitle-input" />
+                            <datalist id="organizations-{{ $item->sectionId }}">
+                                @foreach ($organizations as $organization)
+                                    <option value="{{ $organization }}"></option>
+                                @endforeach
+                            </datalist>
+                        @else
+                            <flux:input wire:model="item.subtitle" :label="$itemType->fieldLabel('subtitle')" data-test="item-subtitle-input" />
+                        @endif
                     @endif
                     @if ($itemType->hasField('location'))
                         <flux:input wire:model="item.location" :label="__('Location')" :placeholder="__('City, country')" />
@@ -793,8 +1173,18 @@ new class extends Component {
                     <flux:checkbox wire:model.live="item.is_current" :label="__('Ongoing')" data-test="item-current" />
                 @endif
 
+                @if ($itemType->hasField('categories'))
+                    <flux:checkbox.group wire:model="item.categories" :label="__('Driving licence categories')" data-test="item-categories">
+                        <div class="grid grid-cols-4 gap-2 sm:grid-cols-8">
+                            @foreach (DrivingLicenceCategory::cases() as $category)
+                                <flux:checkbox :value="$category->value" :label="$category->value" data-test="category-{{ $category->value }}" />
+                            @endforeach
+                        </div>
+                    </flux:checkbox.group>
+                @endif
+
                 @if ($itemType->hasField('description'))
-                    <flux:textarea wire:model="item.description" :label="$itemType->fieldLabel('description')" rows="5" data-test="item-description" />
+                    <x-rich-text wire:model="item.description" :label="$itemType->fieldLabel('description')" wire:key="rich-{{ $item->sectionId }}-{{ $item->itemId ?? 'new' }}-{{ $editLocale }}" data-test="item-description" />
                 @endif
 
                 <div class="flex justify-end gap-2">

@@ -151,7 +151,7 @@ test('required main language fields cannot be emptied', function () {
     expect($job->fresh()->getTranslation('title', 'ro', false))->toBe('Programator');
 });
 
-test('too long translations are refused and HTML is stripped', function () {
+test('too long translations are refused and descriptions keep only safe HTML', function () {
     $resume = translationResume();
     $job = ResumeItem::where('title->ro', 'Programator')->firstOrFail();
 
@@ -159,12 +159,14 @@ test('too long translations are refused and HTML is stripped', function () {
         ->test('pages::resumes.translate', ['resume' => $resume])
         ->set("values.i{$job->id}_title", str_repeat('a', 151))
         ->assertHasErrors("values.i{$job->id}_title")
-        ->set("values.i{$job->id}_description", '<script>alert(1)</script>Wrote <b>code</b>')
+        ->set("values.i{$job->id}_title", '<i>Programmer</i>')
+        ->set("values.i{$job->id}_description", '<script>alert(1)</script>Wrote <b onclick="x()">code</b>')
         ->assertHasNoErrors("values.i{$job->id}_description");
 
     $job->refresh();
     expect($job->getTranslation('title', 'en', false))->toBe('Programmer')
-        ->and($job->getTranslation('description', 'en', false))->toBe('alert(1)Wrote code');
+        // Descrierea vine din editorul WYSIWYG: scriptul dispare cu totul, formatarea sigură rămâne.
+        ->and($job->getTranslation('description', 'en', false))->toBe('Wrote <b>code</b>');
 });
 
 test('unknown fields and fields of other CVs cannot be changed', function () {

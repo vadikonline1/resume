@@ -131,15 +131,15 @@ new #[Title('Job posting')] class extends Component {
 
                 <div x-show="lang === 'ro'" role="tabpanel" class="flex flex-col gap-5">
                     <flux:input wire:model="form.title.ro" :label="__('Job title (Romanian)')" required maxlength="150" data-test="job-title-ro" />
-                    <flux:textarea wire:model="form.description.ro" :label="__('Description (Romanian)')" rows="10" required data-test="job-description-ro" />
+                    <x-rich-text wire:model="form.description.ro" :label="__('Description (Romanian)')" wire:key="job-description-ro" data-test="job-description-ro" />
                 </div>
                 <div x-show="lang === 'ru'" x-cloak role="tabpanel" class="flex flex-col gap-5">
                     <flux:input wire:model="form.title.ru" :label="__('Job title (Russian)')" maxlength="150" :description="__('Optional. Without it, candidates see the Romanian text.')" data-test="job-title-ru" />
-                    <flux:textarea wire:model="form.description.ru" :label="__('Description (Russian)')" rows="10" data-test="job-description-ru" />
+                    <x-rich-text wire:model="form.description.ru" :label="__('Description (Russian)')" wire:key="job-description-ru" data-test="job-description-ru" />
                 </div>
                 <div x-show="lang === 'en'" x-cloak role="tabpanel" class="flex flex-col gap-5">
                     <flux:input wire:model="form.title.en" :label="__('Job title (English)')" maxlength="150" :description="__('Optional. Without it, candidates see the Romanian text.')" data-test="job-title-en" />
-                    <flux:textarea wire:model="form.description.en" :label="__('Description (English)')" rows="10" data-test="job-description-en" />
+                    <x-rich-text wire:model="form.description.en" :label="__('Description (English)')" wire:key="job-description-en" data-test="job-description-en" />
                 </div>
             </div>
         </flux:card>

@@ -5,6 +5,7 @@ namespace App\Livewire\Forms;
 use App\Enums\EmploymentType;
 use App\Enums\JobRemote;
 use App\Models\JobPost;
+use App\Support\RichText;
 use Illuminate\Validation\Rule;
 use Livewire\Form;
 
@@ -55,7 +56,11 @@ class JobPostForm extends Form
     public function prepare(): void
     {
         $this->title = $this->blanksToNull($this->title);
-        $this->description = $this->blanksToNull($this->description);
+        // Descrierea vine din editorul WYSIWYG: rămâne doar HTML-ul permis (App\Support\RichText).
+        $this->description = array_map(
+            fn (?string $value) => $value === null ? null : (RichText::clean($value) ?: null),
+            $this->blanksToNull($this->description),
+        );
 
         foreach (['location', 'employment_type', 'salary_min', 'salary_max', 'currency', 'apply_url', 'apply_email'] as $field) {
             $this->{$field} = $this->blankToNull($this->{$field});
@@ -71,9 +76,9 @@ class JobPostForm extends Form
             'title.ro' => ['required', 'string', 'max:150'],
             'title.ru' => ['nullable', 'string', 'max:150'],
             'title.en' => ['nullable', 'string', 'max:150'],
-            'description.ro' => ['required', 'string', 'max:10000'],
-            'description.ru' => ['nullable', 'string', 'max:10000'],
-            'description.en' => ['nullable', 'string', 'max:10000'],
+            'description.ro' => ['required', 'string', 'max:20000'],
+            'description.ru' => ['nullable', 'string', 'max:20000'],
+            'description.en' => ['nullable', 'string', 'max:20000'],
             'location' => ['nullable', 'string', 'max:150'],
             'remote' => ['required', Rule::enum(JobRemote::class)],
             'employment_type' => ['nullable', Rule::enum(EmploymentType::class)],

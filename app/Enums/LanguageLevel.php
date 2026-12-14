@@ -15,7 +15,8 @@ enum LanguageLevel: string
     case C2 = 'C2';
 
     /**
-     * Competențele evaluate separat în grila Europass.
+     * Competențele evaluate separat în grila Europass, în ordinea oficială:
+     * Înțelegere (ascultare, citire), Vorbire (discurs oral, conversație), Scriere.
      *
      * @return array<string, string>
      */
@@ -24,9 +25,23 @@ enum LanguageLevel: string
         return [
             'listening' => __('Listening'),
             'reading' => __('Reading'),
-            'spoken_interaction' => __('Spoken interaction'),
             'spoken_production' => __('Spoken production'),
+            'spoken_interaction' => __('Spoken interaction'),
             'writing' => __('Writing'),
+        ];
+    }
+
+    /**
+     * Gruparea competențelor pentru antetul grilei Europass.
+     *
+     * @return array<string, array{label: string, skills: list<string>}>
+     */
+    public static function skillGroups(): array
+    {
+        return [
+            'understanding' => ['label' => __('Understanding'), 'skills' => ['listening', 'reading']],
+            'speaking' => ['label' => __('Speaking'), 'skills' => ['spoken_production', 'spoken_interaction']],
+            'writing' => ['label' => __('Writing'), 'skills' => ['writing']],
         ];
     }
 

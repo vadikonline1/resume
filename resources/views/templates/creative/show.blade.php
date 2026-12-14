@@ -58,7 +58,7 @@
                     @if ($cv->contacts || $cv->links)
                         <p class="cv-contacts">
                             @foreach ($cv->contacts as $contact)
-                                <span>@if ($contact['href'])<a href="{{ $contact['href'] }}">{{ $contact['value'] }}</a>@else{{ $contact['value'] }}@endif</span>@if (! $loop->last || $cv->links) &nbsp;·&nbsp; @endif
+                                <span>{{ in_array($contact['type'], ['nationality', 'birth_date', 'work_mode'], true) ? $contact['label'].': ' : '' }}@if ($contact['href'])<a href="{{ $contact['href'] }}">{{ $contact['value'] }}</a>@else{{ $contact['value'] }}@endif</span>@if (! $loop->last || $cv->links) &nbsp;·&nbsp; @endif
                             @endforeach
                             @foreach ($cv->links as $link)
                                 <span><a href="{{ $link['url'] }}" rel="noopener nofollow" target="_blank">{{ $link['label'] }}</a></span>@if (! $loop->last) &nbsp;·&nbsp; @endif

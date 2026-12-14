@@ -262,7 +262,7 @@ new #[Title('Review import')] class extends Component {
                                 @foreach ($section['items'] as $i => $entry)
                                     <div class="flex flex-col gap-3 p-4" wire:key="item-{{ $s }}-{{ $i }}" data-test="import-item">
                                         <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                                            @if ($type->hasField('title'))
+                                            @if ($type->hasField('title') || $type === ResumeSectionType::DrivingLicence)
                                                 <flux:input size="sm" wire:model="draft.sections.{{ $s }}.items.{{ $i }}.title" :label="$type->fieldLabel('title')" data-test="import-item-title" />
                                             @endif
                                             @if ($type->hasField('subtitle'))

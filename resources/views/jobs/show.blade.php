@@ -4,7 +4,7 @@
     $currentLocale = app()->getLocale();
     $title = $job->text('title', $currentLocale);
     $pageTitle = $title;
-    $metaDescription = \Illuminate\Support\Str::limit(strip_tags($job->text('description', $currentLocale)), 160);
+    $metaDescription = \Illuminate\Support\Str::limit(\App\Support\RichText::plain($job->text('description', $currentLocale)), 160);
     $jsonLd = array_filter([
         '@context' => 'https://schema.org',
         '@type' => 'JobPosting',
@@ -63,7 +63,7 @@
             </flux:callout>
         @endif
 
-        <div class="whitespace-pre-line leading-relaxed text-zinc-800 dark:text-zinc-200" data-test="job-public-description">{{ $job->text('description', $currentLocale) }}</div>
+        <div class="rich-text-view leading-relaxed text-zinc-800 dark:text-zinc-200" data-test="job-public-description">{!! \App\Support\RichText::toHtml($job->text('description', $currentLocale)) !!}</div>
 
         <section class="rounded-xl border border-zinc-200 bg-white p-5 dark:border-zinc-700 dark:bg-zinc-800" aria-labelledby="how-to-apply">
             <h2 id="how-to-apply" class="text-lg font-semibold">{{ __('How to apply') }}</h2>

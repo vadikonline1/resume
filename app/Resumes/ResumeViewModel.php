@@ -2,12 +2,16 @@
 
 namespace App\Resumes;
 
+use App\Enums\DrivingLicenceCategory;
 use App\Enums\LanguageLevel;
 use App\Enums\ResumeSectionType;
 use App\Enums\SkillLevel;
+use App\Enums\SocialNetwork;
+use App\Enums\WorkMode;
 use App\Models\Resume;
 use App\Models\ResumeItem;
 use App\Models\ResumeSection;
+use App\Support\RichText;
 use Illuminate\Support\Facades\Storage;
 
 /**
@@ -18,9 +22,10 @@ use Illuminate\Support\Facades\Storage;
  * de aceea obiectul se construiește prin ResumeRenderer (care setează limba).
  *
  * @phpstan-type Contact array{type: string, label: string, value: string, href: string|null}
- * @phpstan-type Link array{label: string, url: string}
- * @phpstan-type Item array{title: string, subtitle: string, location: string, period: string, url: string|null, description: string, level: string|null, native: bool, cefr: array<string, string>, summary_level: string|null}
- * @phpstan-type Section array{type: string, kind: string, title: string, items: list<Item>}
+ * @phpstan-type Link array{label: string, url: string, network: string}
+ * @phpstan-type Item array{title: string, subtitle: string, location: string, period: string, url: string|null, description: string, description_html: string, level: string|null, native: bool, cefr: array<string, string>, summary_level: string|null}
+ * @phpstan-type Group array{subtitle: string, location: string, items: list<Item>}
+ * @phpstan-type Section array{type: string, kind: string, title: string, items: list<Item>, groups: list<Group>}
  */
 final class ResumeViewModel
 {
@@ -92,14 +97,25 @@ final class ResumeViewModel
             if ($personal->birth_date && $show('show_birth_date')) {
                 $contacts[] = self::contact('birth_date', __('Date of birth'), $personal->birth_date);
             }
-            if ($personal->nationality) {
-                $contacts[] = self::contact('nationality', __('Nationality'), $personal->nationality);
+            $nationalities = $personal->nationalities();
+            if ($nationalities !== []) {
+                $contacts[] = self::contact('nationality', count($nationalities) > 1 ? __('Nationalities') : __('Nationality'), implode(', ', $nationalities));
+            }
+            $modes = array_map(fn (string $mode) => WorkMode::from($mode)->label(), WorkMode::sort($personal->work_modes ?? []));
+            if ($modes !== []) {
+                $contacts[] = self::contact('work_mode', __('Work mode'), implode(', ', $modes));
+            }
+            if ($personal->relocation) {
+                $contacts[] = self::contact('relocation', __('Relocation'), $personal->relocation->label());
             }
 
             foreach ($personal->links ?? [] as $link) {
                 $url = $link['url'];
                 if (self::safeUrl($url)) {
-                    $links[] = ['label' => $link['label'] ?: (string) (parse_url($url, PHP_URL_HOST) ?: $url), 'url' => $url];
+                    $network = SocialNetwork::tryFrom((string) ($link['network'] ?? '')) ?? SocialNetwork::guess($url);
+                    $label = $link['label'] !== '' ? $link['label']
+                        : (in_array($network, [SocialNetwork::Website, SocialNetwork::Other], true) ? (string) (parse_url($url, PHP_URL_HOST) ?: $url) : $network->label());
+                    $links[] = ['label' => $label, 'url' => $url, 'network' => $network->value];
                 }
             }
         }
@@ -126,6 +142,13 @@ final class ResumeViewModel
                 ->filter(fn (array $item) => $item['title'] !== '' || $item['description'] !== '' || $item['subtitle'] !== '')
                 ->values()->all());
 
+            // Permisul de conducere: câte o etichetă pe categorie (categoriile nu se traduc).
+            if ($section->type === ResumeSectionType::DrivingLicence) {
+                $categories = DrivingLicenceCategory::sort($section->items->flatMap(
+                    fn (ResumeItem $item) => (array) ($item->metaValue('categories') ?? DrivingLicenceCategory::parse((string) $item->getTranslation('title', $default))),
+                )->all());
+                $items = array_map(fn (string $category) => self::tag($category), $categories);
+            }
             if ($items === []) {
                 continue;
             }
@@ -135,6 +158,7 @@ final class ResumeViewModel
                 'kind' => self::kind($section),
                 'title' => $section->displayTitle($locale),
                 'items' => $items,
+                'groups' => $section->type->groupsBySubtitle() ? self::group($items) : [],
             ];
         }
 
@@ -192,6 +216,48 @@ final class ResumeViewModel
         return ['type' => $type, 'label' => (string) $label, 'value' => $value, 'href' => $href];
     }
 
+    /**
+     * Grupează elementele consecutive de la aceeași organizație (angajator, instituție).
+     * Un grup cu un singur element se afișează normal; doar grupurile cu 2+ poziții au antet comun.
+     *
+     * @param  list<Item>  $items
+     * @return list<Group>
+     */
+    public static function group(array $items): array
+    {
+        // Chei de grup pentru fiecare element: elementele consecutive cu aceeași organizație au același index.
+        $indexes = [];
+        $index = -1;
+        $key = null;
+
+        foreach ($items as $position => $item) {
+            $itemKey = mb_strtolower(trim($item['subtitle']));
+            if ($itemKey === '' || $itemKey !== $key) {
+                $index++;
+            }
+            $indexes[$position] = $index;
+            $key = $itemKey;
+        }
+
+        $groups = [];
+        for ($group = 0; $group <= $index; $group++) {
+            $members = array_values(array_filter($items, fn (int $position) => $indexes[$position] === $group, ARRAY_FILTER_USE_KEY));
+            // Localitatea comună apare în antet doar dacă e aceeași la toate pozițiile.
+            $locations = array_values(array_unique(array_map(fn (array $item) => $item['location'], $members)));
+            $groups[] = ['subtitle' => $members[0]['subtitle'], 'location' => count($locations) === 1 ? $locations[0] : '', 'items' => $members];
+        }
+
+        return $groups;
+    }
+
+    /**
+     * @return Item
+     */
+    private static function tag(string $title): array
+    {
+        return ['title' => $title, 'subtitle' => '', 'location' => '', 'period' => '', 'url' => null, 'description' => '', 'description_html' => '', 'level' => null, 'native' => false, 'cefr' => [], 'summary_level' => null];
+    }
+
     private static function safeUrl(string $url): bool
     {
         return (bool) preg_match('#^https?://[^\s<>"]+$#i', $url);
@@ -229,13 +295,16 @@ final class ResumeViewModel
             default => $levels[0].'–'.end($levels),
         };
 
+        $description = $item->text('description', $locale, $fallback);
+
         return [
             'title' => $item->text('title', $locale, $fallback),
             'subtitle' => $item->text('subtitle', $locale, $fallback),
             'location' => $item->text('location', $locale, $fallback),
             'period' => $item->period(),
             'url' => self::safeUrl($url) ? $url : null,
-            'description' => $item->text('description', $locale, $fallback),
+            'description' => RichText::plain($description),
+            'description_html' => RichText::toHtml($description),
             'level' => $level?->label(),
             'native' => (bool) $item->metaValue('native'),
             'cefr' => $cefr,

@@ -24,3 +24,21 @@
 {{ $root }} .cv-langs-grid td.cv-lang-name { text-align: left; }
 {{ $root }} .cv-langs-grid td.cv-lang-native { color: #4b5563; }
 {{ $root }} .cv-photo { display: block; object-fit: cover; }
+{{ $root }} .cv-rich p, {{ $root }} .cv-rich div { margin: 0; }
+{{ $root }} .cv-rich ul, {{ $root }} .cv-rich ol { margin: 2pt 0 2pt 0; padding-left: 14pt; }
+{{ $root }} .cv-rich ul { list-style-type: disc; }
+{{ $root }} .cv-rich ol { list-style-type: decimal; }
+{{ $root }} .cv-rich li { margin: 0 0 1pt 0; }
+{{ $root }} .cv-rich h1, {{ $root }} .cv-rich h2, {{ $root }} .cv-rich h3 { font-size: 1em; font-weight: bold; margin: 3pt 0 1pt 0; }
+{{ $root }} .cv-rich blockquote { margin: 2pt 0; padding-left: 8pt; border-left: 1.5pt solid #d1d5db; color: #4b5563; }
+{{ $root }} .cv-rich pre { white-space: pre-wrap; font-family: inherit; margin: 2pt 0; }
+{{ $root }} .cv-rich a { text-decoration: underline; color: #2563eb; }
+{{ $root }} .cv-group { margin-bottom: 8pt; }
+{{ $root }} .cv-group-head { font-weight: bold; margin-bottom: 3pt; }
+{{ $root }} .cv-group-location { font-weight: normal; color: #6b7280; }
+{{ $root }} .cv-entry-grouped { margin-bottom: 6pt; padding-left: 8pt; border-left: 1pt solid #e5e7eb; }
+{{ $root }} .cv-lang-mother { margin-bottom: 4pt; }
+{{ $root }} .cv-lang-mother-label, {{ $root }} .cv-lang-other-label { color: #4b5563; }
+{{ $root }} .cv-lang-other-label { margin-bottom: 2pt; }
+{{ $root }} .cv-langs-grid th.cv-lang-group { font-weight: bold; text-transform: uppercase; letter-spacing: 0.3pt; border-bottom: 0.5pt solid #e5e7eb; }
+{{ $root }} .cv-lang-scale { margin-top: 3pt; font-size: 7pt; color: #9ca3af; }

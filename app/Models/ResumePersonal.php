@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Enums\Relocation;
 use Carbon\CarbonImmutable;
 use Database\Factories\ResumePersonalFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
@@ -25,13 +26,15 @@ use Spatie\Translatable\HasTranslations;
  * @property string|null $city
  * @property string|null $country
  * @property string|null $nationality
- * @property list<array{label: string, url: string}>|null $links
+ * @property list<string>|null $work_modes
+ * @property Relocation|null $relocation
+ * @property list<array{label: string, url: string, network?: string}>|null $links
  * @property CarbonImmutable|null $created_at
  * @property CarbonImmutable|null $updated_at
  * @property-read Resume $resume
  */
 #[Table('resume_personal')]
-#[Fillable(['first_name', 'last_name', 'headline', 'email', 'phone', 'address', 'birth_date', 'city', 'country', 'nationality', 'links'])]
+#[Fillable(['first_name', 'last_name', 'headline', 'email', 'phone', 'address', 'birth_date', 'city', 'country', 'nationality', 'work_modes', 'relocation', 'links'])]
 class ResumePersonal extends Model
 {
     /** @use HasFactory<ResumePersonalFactory> */
@@ -51,6 +54,8 @@ class ResumePersonal extends Model
             'address' => 'encrypted',
             'birth_date' => 'encrypted',
             'links' => 'array',
+            'work_modes' => 'array',
+            'relocation' => Relocation::class,
         ];
     }
 
@@ -60,6 +65,16 @@ class ResumePersonal extends Model
     public function resume(): BelongsTo
     {
         return $this->belongsTo(Resume::class);
+    }
+
+    /**
+     * Cetățeniile, ca listă (coloana le ține separate prin virgulă).
+     *
+     * @return list<string>
+     */
+    public function nationalities(): array
+    {
+        return array_values(array_filter(array_map('trim', explode(',', (string) $this->nationality)), fn (string $value) => $value !== ''));
     }
 
     public function fullName(): string

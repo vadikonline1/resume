@@ -2,6 +2,7 @@
 
 namespace App\Actions\Resumes;
 
+use App\Enums\DrivingLicenceCategory;
 use App\Enums\LanguageLevel;
 use App\Enums\ResumeImportStatus;
 use App\Enums\ResumeSectionType;
@@ -176,6 +177,13 @@ class ApplyResumeImport
             } elseif ($item['cefr'] !== '') {
                 // Un singur nivel importat → aceeași valoare pe toate cele 5 competențe Europass.
                 $meta['cefr'] = array_fill_keys(array_keys(LanguageLevel::skills()), $item['cefr']);
+            }
+        }
+
+        if ($type->hasField('categories')) {
+            $categories = DrivingLicenceCategory::parse($item['title'].' '.$item['description']);
+            if ($categories !== []) {
+                $meta['categories'] = $categories;
             }
         }
 

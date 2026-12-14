@@ -673,6 +673,26 @@ o companie cu 3 anunțuri). Rulează un audit de securitate pe tot proiectul și
 
 ---
 
+### Îmbunătățiri editor CV ✅ (livrate 2026-12-14, după Faza 12)
+Cerute după livrarea fazelor: editor formatat pentru descrieri, poziții grupate pe angajator,
+permis cu bife, competențe adăugate rapid, limbi ca în Europass, social media și „Despre mine”.
+
+**Livrat:**
+- **Editor WYSIWYG** (Trix 2, încărcat leneș doar pe paginile care îl folosesc; componenta `<x-rich-text wire:model=…>`): descrierile elementelor de CV, editorul de traduceri (ținta) și descrierile anunțurilor de job. Bara: bold, italic, tăiat, link, titlu, citat, cod, liste, indentare. Fișierele/imaginile sunt blocate.
+- **HTML curățat pe server** cu `App\Support\RichText` (DOMDocument, listă albă `p div br strong b em i u s del ul ol li a blockquote h1-h3 pre`, fără atribute; linkuri doar `http(s)`/`mailto`, cu `rel="noopener nofollow"`). Textul simplu (vechi, din import, API) rămâne text și se afișează cu `nl2br`. Limita de 3000 de caractere se numără pe textul vizibil (`RichText::plain`).
+- **Poziții grupate**: în Experiență, Educație și Voluntariat, elementele consecutive cu același angajator/instituție (fără diferență de majuscule) formează un grup (`App\Resumes\ItemGroups`). În editor: „Adaugă funcție / studii” la aceeași organizație (angajatorul, localitatea și traducerile lor se completează singure, poziția nouă intră prima în grup), redenumirea organizației pentru tot grupul, drag & drop pe grupuri și în interiorul grupului, listă de organizații existente la completare. În CV (toate cele 5 șabloane și PDF): un antet cu organizația și pozițiile dedesubt.
+- **Permis de conducere** cu bife pe categoriile UE (`DrivingLicenceCategory`: AM, A1, A2, A, B1, B, BE, C1, C1E, C, CE, D1, D1E, D, DE, Tr), salvate în `meta.categories`; titlul elementului devine lista categoriilor în toate limbile. Importul parsează textul („B, C1”) în categorii.
+- **Competențe adăugate rapid**: la Competențe și Competențe digitale, un câmp „PHP, Laravel, Docker” (separate prin virgulă, punct și virgulă sau rând nou) creează câte un element; dublurile (inclusiv cele deja existente) se ignoră.
+- **Limbi în format Europass**: rândul „Limba maternă: …” separat, apoi „Alte limbi” într-un tabel cu antet pe două rânduri (Înțelegere: Ascultare, Citire; Vorbire: Discurs oral, Participare la conversație; Scriere) și nota cu scala CEFR. Ordinea competențelor din `LanguageLevel::skills()` s-a schimbat în ordinea Europass.
+- **Date personale pe file**: Date de contact, Despre mine (mai multe naționalități, până la 4; regim de lucru: la birou / hibrid / remote; disponibilitate de relocare: nu / pe o perioadă / pe termen lung / deschis), Social media (rețea + adresă; pentru rețelele cunoscute ajunge numele de utilizator, ex. GitHub `vadikonline1` → `https://github.com/vadikonline1`; până la 10 linkuri). La o eroare de validare se deschide singură fila cu greșeala.
+- **Migrare** `2026_12_15_100000_add_work_preferences_to_resume_personal_table.php`: `work_modes` (json), `relocation` (string), `nationality` lărgit la 255 (naționalitățile se țin separate prin virgulă).
+- **Teste**: `tests/Feature/Resumes/ResumeEditorExtrasTest.php`, `tests/Unit/Support/RichTextTest.php`, plus anunțuri de job cu HTML curățat; 497 de teste. E2E: `qa/e2e-editor-extras.js` (32 de pași, desktop + mobil); `qa/e2e-faza3.js` și `qa/e2e-faza9.js` actualizate pentru editorul nou.
+
+**De știut:**
+- `resume_items.description`, `job_posts.description` pot conține HTML curățat. Afișare: `{!! RichText::toHtml($text) !!}`; text simplu (meta description, rezumate, căutare): `RichText::plain($text)`. API-ul întoarce valoarea așa cum e salvată (HTML curățat sau text simplu).
+- Linkurile din `resume_personal.links` au acum cheia `network` (`SocialNetwork`); eticheta e goală pentru rețelele cunoscute și se afișează numele rețelei.
+- Pentru permis, sursa de adevăr e `meta.categories`; elementele vechi fără ea sunt parsate din titlu.
+
 ## 15. Întrebări deschise (de decis la review)
 
 1. ~~Un utilizator poate avea mai multe CV-uri?~~ Implementat în Faza 3: da, mai multe (implicit max 10, `CV_MAX_PER_USER`).

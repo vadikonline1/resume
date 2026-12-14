@@ -60,7 +60,7 @@ test('personal details are saved, with sensitive fields encrypted in the databas
     $personal = $resume->personal()->firstOrFail();
     expect($personal->email)->toBe('maria@example.com')
         ->and($personal->getTranslation('headline', 'ro'))->toBe('Contabilă')
-        ->and($personal->links)->toEqual([['label' => 'LinkedIn', 'url' => 'https://linkedin.com/in/maria']]);
+        ->and($personal->links)->toEqual([['network' => 'linkedin', 'label' => 'LinkedIn', 'url' => 'https://linkedin.com/in/maria']]);
 
     $raw = DB::table('resume_personal')->where('id', $personal->id)->first();
     foreach (['email', 'phone', 'address', 'birth_date'] as $column) {

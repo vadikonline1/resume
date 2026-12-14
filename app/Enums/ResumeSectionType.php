@@ -62,7 +62,7 @@ enum ResumeSectionType: string
 
     /**
      * Câmpurile formularului unui element din secțiune.
-     * Valori posibile: title, subtitle, location, dates, url, level, cefr, description.
+     * Valori posibile: title, subtitle, location, dates, url, level, cefr, categories, description.
      *
      * @return list<string>
      */
@@ -77,7 +77,7 @@ enum ResumeSectionType: string
             self::Skills => ['title', 'level', 'description'],
             self::Certificates => ['title', 'subtitle', 'dates', 'url', 'description'],
             self::Projects => ['title', 'subtitle', 'dates', 'url', 'description'],
-            self::DrivingLicence => ['title'],
+            self::DrivingLicence => ['categories'],
             self::Hobbies => ['title', 'description'],
             self::References => ['title', 'subtitle', 'description'],
             self::Custom => ['title', 'subtitle', 'location', 'dates', 'url', 'description'],
@@ -105,7 +105,7 @@ enum ResumeSectionType: string
             [self::Certificates, 'subtitle'] => __('Issued by'),
             [self::Projects, 'title'] => __('Project'),
             [self::Projects, 'subtitle'] => __('Role'),
-            [self::DrivingLicence, 'title'] => __('Categories'),
+            [self::DrivingLicence, 'categories'], [self::DrivingLicence, 'title'] => __('Categories'),
             [self::Hobbies, 'title'] => __('Hobby or interest'),
             [self::References, 'title'] => __('Name'),
             [self::References, 'subtitle'] => __('Position and company'),
@@ -137,6 +137,31 @@ enum ResumeSectionType: string
     public function isSingleItem(): bool
     {
         return $this === self::Summary;
+    }
+
+    /**
+     * Secțiunea se editează printr-un singur formular (textul de prezentare, categoriile permisului).
+     */
+    public function hasSingleForm(): bool
+    {
+        return $this->isSingleItem() || $this === self::DrivingLicence;
+    }
+
+    /**
+     * Elementele consecutive cu același angajator / aceeași instituție se afișează grupate:
+     * organizația o singură dată, apoi pozițiile (posturile, studiile) de la ea.
+     */
+    public function groupsBySubtitle(): bool
+    {
+        return in_array($this, [self::Experience, self::Education, self::Volunteering], true);
+    }
+
+    /**
+     * Secțiunile de competențe se pot completa rapid, mai multe deodată (separate prin virgulă).
+     */
+    public function supportsQuickAdd(): bool
+    {
+        return in_array($this, [self::Skills, self::DigitalSkills], true);
     }
 
     /**

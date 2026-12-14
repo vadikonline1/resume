@@ -1,5 +1,6 @@
 @import 'tailwindcss';
 @import '../../vendor/livewire/flux/dist/flux.css';
+@import 'trix/dist/trix.css';
 
 @source '../views';
 @source '../../vendor/laravel/framework/src/Illuminate/Pagination/resources/views/*.blade.php';
@@ -67,4 +68,52 @@ select:focus[data-flux-control] {
 
 [x-cloak] {
     display: none !important;
+}
+
+/* Editorul WYSIWYG (Trix): stilurile de bază vin din pachet (importul de sus), aici doar ajustări. */
+
+.rich-text trix-toolbar [data-trix-button-group='file-tools'] {
+    display: none;
+}
+
+.rich-text trix-toolbar .trix-button-row {
+    flex-wrap: wrap;
+    gap: 0.25rem;
+}
+
+.rich-text trix-toolbar .trix-button-group {
+    margin-bottom: 0.25rem;
+}
+
+.dark .rich-text trix-toolbar .trix-button {
+    background: var(--color-zinc-200);
+}
+
+.rich-text trix-editor ul {
+    list-style: disc;
+    padding-left: 1.25rem;
+}
+
+.rich-text trix-editor ol {
+    list-style: decimal;
+    padding-left: 1.25rem;
+}
+
+.rich-text trix-editor a {
+    text-decoration: underline;
+}
+
+.rich-text-view ul,
+.rich-text trix-editor ul {
+    list-style: disc;
+    padding-left: 1.25rem;
+}
+
+.rich-text-view ol {
+    list-style: decimal;
+    padding-left: 1.25rem;
+}
+
+.rich-text-view a {
+    text-decoration: underline;
 }
