@@ -12,6 +12,7 @@
     <body class="min-h-screen bg-white text-zinc-800 antialiased dark:bg-zinc-900 dark:text-zinc-100">
         <x-public-header
             :current="'home'"
+            test-prefix="home"
             :links="[
                 ['key' => 'features', 'href' => '#features', 'label' => __('Features')],
                 ['key' => 'how', 'href' => '#how-it-works', 'label' => __('How it works')],

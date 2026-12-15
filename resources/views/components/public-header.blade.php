@@ -5,6 +5,7 @@
 @props([
     'links' => [],
     'current' => null,
+    'testPrefix' => 'public',
 ])
 
 <header class="relative border-b border-zinc-200 bg-white/80 backdrop-blur dark:border-zinc-800 dark:bg-zinc-900/80" data-test="public-header">
@@ -26,11 +27,11 @@
 
             <div class="hidden items-center gap-2 md:flex">
                 @auth
-                    <flux:button variant="primary" size="sm" :href="route('dashboard')" wire:navigate data-test="public-dashboard-link">{{ __('Dashboard') }}</flux:button>
+                    <flux:button variant="primary" size="sm" :href="route('dashboard')" wire:navigate data-test="{{ $testPrefix }}-dashboard-link">{{ __('Dashboard') }}</flux:button>
                 @else
-                    <flux:button variant="ghost" size="sm" :href="route('login')" wire:navigate data-test="public-login-link">{{ __('Log in') }}</flux:button>
+                    <flux:button variant="ghost" size="sm" :href="route('login')" wire:navigate data-test="{{ $testPrefix }}-login-link">{{ __('Log in') }}</flux:button>
                     @if (Route::has('register'))
-                        <flux:button variant="primary" size="sm" :href="route('register')" wire:navigate data-test="public-register-link">{{ __('Create account') }}</flux:button>
+                        <flux:button variant="primary" size="sm" :href="route('register')" wire:navigate data-test="{{ $testPrefix }}-register-link">{{ __('Create account') }}</flux:button>
                     @endif
                 @endauth
             </div>
