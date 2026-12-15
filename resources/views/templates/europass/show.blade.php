@@ -1,5 +1,6 @@
 {{--
-    Șablonul Europass: ordinea secțiunilor Europass, sobru, datele personale în două coloane.
+    Șablonul Europass: ca PDF-ul Europass (fotografie rotundă lângă nume, datele personale pe două coloane,
+    titluri de secțiune cu punct și linie, perioada în stânga fiecărei poziții).
     Primește $cv (App\Resumes\ResumeViewModel) și $pdf (true în exportul PDF).
 --}}
 @php($font = $pdf ? "'DejaVu Sans', sans-serif" : "'Noto Sans', 'DejaVu Sans', Arial, sans-serif")
@@ -7,22 +8,23 @@
     <style>
         @include('templates._partials.base-css', ['root' => '.cv-europass'])
         .cv-europass { font-family: {!! $font !!}; @if (! $pdf) padding: 28pt 30pt; background: #fff; @endif }
-        .cv-europass .cv-head { border-bottom: 2pt solid #0b3d91; }
+        .cv-europass .cv-head { border-bottom: 0.6pt solid #d1d5db; }
         .cv-europass .cv-head td { padding-bottom: 10pt; }
-        .cv-europass .cv-photo-cell { width: 92pt; padding-right: 14pt; }
-        .cv-europass .cv-photo { width: 84pt; height: 100pt; border: 0.5pt solid #d1d5db; }
-        .cv-europass .cv-name { font-size: 20pt; font-weight: bold; color: #0b3d91; line-height: 1.2; }
-        .cv-europass .cv-headline { font-size: 11pt; color: #374151; margin-top: 2pt; }
+        .cv-europass .cv-photo-cell { width: 86pt; padding-right: 12pt; }
+        .cv-europass .cv-photo { width: 76pt; height: 76pt; border-radius: 38pt; border: 0.5pt solid #d1d5db; }
+        .cv-europass .cv-name { font-size: 20pt; font-weight: bold; color: #1f2937; line-height: 1.2; }
+        .cv-europass .cv-headline { font-size: 11pt; color: #4b5563; margin-top: 2pt; }
         .cv-europass .cv-personal { margin-top: 8pt; }
         .cv-europass .cv-personal td { padding: 1.5pt 0; font-size: 8.5pt; }
-        .cv-europass .cv-personal .cv-label { width: 15%; color: #6b7280; padding-right: 6pt; }
+        .cv-europass .cv-personal .cv-label { width: 15%; color: #1f2937; font-weight: bold; padding-right: 6pt; }
         .cv-europass .cv-personal .cv-value { width: 35%; padding-right: 8pt; word-wrap: break-word; }
-        .cv-europass .cv-links { margin-top: 4pt; font-size: 8.5pt; color: #0b3d91; }
+        .cv-europass .cv-links { margin-top: 4pt; font-size: 8.5pt; color: #1f2937; }
         .cv-europass .cv-links a { margin-right: 10pt; text-decoration: underline; }
-        .cv-europass .cv-h { font-size: 10pt; font-weight: bold; text-transform: uppercase; letter-spacing: 0.6pt; color: #0b3d91; border-bottom: 0.75pt solid #9fb3d9; padding-bottom: 2pt; margin-bottom: 7pt; }
-        .cv-europass .cv-period-col { width: 24%; color: #0b3d91; font-size: 8.5pt; padding-right: 10pt; }
+        .cv-europass .cv-h { font-size: 10pt; font-weight: bold; text-transform: uppercase; color: #1f2937; border-bottom: 0.6pt solid #d1d5db; padding-bottom: 3pt; margin-bottom: 8pt; }
+        .cv-europass .cv-h:before { content: "●"; color: #6b7280; font-size: 6pt; margin-right: 6pt; }
+        .cv-europass .cv-period-col { width: 24%; color: #4b5563; font-size: 8.5pt; padding-right: 10pt; }
         .cv-europass .cv-tag { background: #e8eef9; }
-        .cv-europass .cv-langs-grid th { color: #0b3d91; }
+        .cv-europass .cv-langs-grid th { color: #1f2937; }
         @if (! $pdf)
             @media (max-width: 640px) {
                 .cv-europass { padding: 18pt 14pt; }

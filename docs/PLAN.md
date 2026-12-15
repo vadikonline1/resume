@@ -492,6 +492,11 @@ fără erori pentru un CV demo în toate cele 3 limbi.
 - **Faza 8 (trimitere pe email)**: atașamentul PDF = `$renderer->pdf($renderer->viewModel(...))` + `fileName()`.
 - **Șablon nou** (comunitate): folder nou în `resources/views/templates/{cheie}/` cu `show.blade.php` (primește `$cv` și `$pdf`) și `pdf.blade.php` (de regulă `@include('templates._partials.pdf-document', ...)`), miniatură SVG și intrare în config. De documentat în CONTRIBUTING (Faza 12).
 
+**Ajustări 2026-12-15 (import Europass și șabloane după modelele trimise):**
+- Importul din PDF-ul Europass citește complet XML-ul atașat: rezumatul („Despre mine”), linkurile din canalele „Social Media”/„InstantMessage” (LinkedIn, Telegram), adresa cu codul poștal, limba maternă (`PrimaryLanguageCode`), competențele digitale din `Skills`, permisul (`Licenses`), localitatea studiilor și descrierile cu buline (HTML-ul din XML devine rânduri cu „• ”). Titlul profesional lipsește în Europass: se ia din funcția actuală (sau cea mai recentă) din experiență.
+- Șablonul Europass arată ca PDF-ul Europass (fotografie rotundă lângă nume, titluri de secțiune cu punct și linie, perioada în stânga).
+- Șabloane noi: `navy`, `sand`, `violet`, `slate` (config `page_header` = antet colorat doar pe prima pagină, `page_band.color` = culoare fixă pentru bara laterală). Fotografia rămâne rotundă în toate (dompdf nu desenează hexagoane).
+
 ### Faza 5 – Pagina publică + confidențialitate ✅ (livrată 2026-12-14)
 ```
 Implementează /{locale}/cv/{slug} și /{locale}/cv/{slug}/pdf conform docs/PLAN.md §6:

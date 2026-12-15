@@ -81,27 +81,60 @@ class ResumeRenderer
     }
 
     /**
-     * Desenează banda de culoare a șablonului (config „page_band”) la începutul fiecărei pagini, sub conținut.
+     * Desenează fundalurile care trec de marginile textului (config „page_band” și „page_header”), la începutul
+     * fiecărei pagini, sub conținut. „page_band” e pe toate paginile; „page_header” doar pe prima pagină.
+     * Culoarea e cea fixată în config sau, lipsind, culoarea de accent aleasă de persoană.
      */
     private function drawPageBand(Dompdf $dompdf, ResumeViewModel $cv): void
     {
         $band = ResumeTemplates::pageBand($cv->template);
-        $hex = ltrim((string) $cv->accent, '#');
+        $header = ResumeTemplates::pageHeader($cv->template);
+        $callbacks = [];
 
-        if ($band === null || strlen($hex) !== 6) {
-            return;
+        $bandColor = $band === null ? null : $this->rgb($band['color'] ?? $cv->accent);
+        if ($band !== null && $bandColor !== null) {
+            $width = (float) $band['width_mm'] * 72 / 25.4;
+
+            $callbacks[] = [
+                'event' => 'begin_page_render',
+                'f' => function ($frame, Canvas $canvas) use ($band, $bandColor, $width): void {
+                    $x = $band['side'] === 'right' ? $canvas->get_width() - $width : 0;
+                    $canvas->filled_rectangle($x, 0, $width, $canvas->get_height(), $bandColor);
+                },
+            ];
         }
 
-        $color = array_map(fn (string $part) => hexdec($part) / 255, str_split($hex, 2));
-        $width = (float) $band['width_mm'] * 72 / 25.4;
+        $headerColor = $header === null ? null : $this->rgb($header['color'] ?? $cv->accent);
+        if ($header !== null && $headerColor !== null) {
+            $height = (float) $header['height_mm'] * 72 / 25.4;
 
-        $dompdf->setCallbacks([[
-            'event' => 'begin_page_render',
-            'f' => function ($frame, Canvas $canvas) use ($band, $color, $width): void {
-                $x = $band['side'] === 'right' ? $canvas->get_width() - $width : 0;
-                $canvas->filled_rectangle($x, 0, $width, $canvas->get_height(), $color);
-            },
-        ]]);
+            $callbacks[] = [
+                'event' => 'begin_page_render',
+                'f' => function ($frame, Canvas $canvas) use ($height, $headerColor): void {
+                    if ($canvas->get_page_number() === 1) {
+                        $canvas->filled_rectangle(0, 0, $canvas->get_width(), $height, $headerColor);
+                    }
+                },
+            ];
+        }
+
+        if ($callbacks !== []) {
+            $dompdf->setCallbacks($callbacks);
+        }
+    }
+
+    /**
+     * @return list<float>|null culoarea RGB (0–1) pentru un #hex, sau null dacă nu e un cod valid
+     */
+    private function rgb(?string $color): ?array
+    {
+        $hex = ltrim((string) $color, '#');
+
+        if (strlen($hex) !== 6 || ! ctype_xdigit($hex)) {
+            return null;
+        }
+
+        return array_map(fn (string $part) => hexdec($part) / 255, str_split($hex, 2));
     }
 
     public function fileName(ResumeViewModel $cv): string

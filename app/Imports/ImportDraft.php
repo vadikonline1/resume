@@ -303,6 +303,7 @@ class ImportDraft
             str_contains($host, 'linkedin.') => 'LinkedIn',
             str_contains($host, 'github.') => 'GitHub',
             str_contains($host, 'gitlab.') => 'GitLab',
+            str_contains($host, 't.me') || str_contains($host, 'telegram.') => 'Telegram',
             default => preg_replace('/^www\./', '', $host) ?: 'Website',
         };
     }

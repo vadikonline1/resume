@@ -26,7 +26,7 @@ class SectionHeadings
             'опыт', 'опыт работы', 'профессиональный опыт', 'трудовая деятельность', 'места работы', 'трудовой опыт',
         ],
         'education' => [
-            'education', 'education and training', 'studies', 'academic background', 'qualifications',
+            'education', 'education and training', 'education & training', 'studies', 'academic background', 'qualifications',
             'educație', 'educatie', 'educație și formare', 'educație și formare profesională', 'studii', 'formare', 'pregătire profesională',
             'образование', 'образование и обучение', 'обучение', 'учеба',
         ],

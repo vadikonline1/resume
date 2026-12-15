@@ -37,14 +37,29 @@ dataset('demo locales', [
     'en' => ['en', 'PHP / Laravel developer', 'Work experience', 'Backend developer', 'Mother tongue'],
 ]);
 
-test('the config lists five templates, each with its views and thumbnail', function () {
-    expect(ResumeTemplates::keys())->toBe(['europass', 'classic', 'modern', 'minimal', 'creative']);
+test('the config lists nine templates, each with its views and thumbnail', function () {
+    expect(ResumeTemplates::keys())->toBe(['europass', 'classic', 'modern', 'minimal', 'creative', 'navy', 'sand', 'violet', 'slate']);
 
     foreach (ResumeTemplates::all() as $key => $template) {
         expect(view()->exists("templates.{$key}.show"))->toBeTrue()
             ->and(view()->exists("templates.{$key}.pdf"))->toBeTrue()
             ->and(public_path($template['preview']))->toBeFile();
     }
+});
+
+test('the templates with a header or a page band declare them in the config', function () {
+    expect(ResumeTemplates::pageHeader('navy'))->toBe(['height_mm' => 56, 'color' => '#1f2a44'])
+        ->and(ResumeTemplates::pageBand('navy'))->toMatchArray(['side' => 'left', 'color' => '#ebe8e3'])
+        ->and(ResumeTemplates::pageHeader('violet'))->toBe(['height_mm' => 62])
+        ->and(ResumeTemplates::pageHeader('europass'))->toBeNull()
+        ->and(ResumeTemplates::pageBand('europass'))->toBeNull();
+});
+
+test('a template with a fixed sidebar color draws it, not the accent', function () {
+    $cv = renderer()->viewModel(demoResume(), 'ro', 'sand', '#7c4a2d');
+
+    expect($cv->accent)->toBe('#7c4a2d');
+    expect(renderer()->html($cv))->toContain('#efe9e2')->toContain('#7c4a2d');
 });
 
 test('every template renders the demo CV as HTML in every language', function (string $locale, string $headline, string $section, string $item, string $native) {

@@ -220,22 +220,24 @@ class EuropassXmlParser
         $person = $this->first('CandidatePerson', $root);
         $profile = $this->first('CandidateProfile', $root);
 
-        $email = $phone = $city = $country = '';
+        $email = $phone = $city = $country = $address = '';
         $links = [];
         foreach ($this->all('Communication', $person) as $node) {
             $channel = strtolower($this->value('ChannelCode', $node));
             $uri = $this->value('URI', $node);
 
+            // Linkurile (LinkedIn, Telegram, site) vin fie din canalul „Web”, fie din „Social Media”/„InstantMessage”.
             match (true) {
                 $channel === 'email' => $email = $email ?: $uri,
-                str_contains($channel, 'telephone') || $channel === 'phone' => $phone = $phone ?: ($this->value('FormattedNumber', $node) ?: $this->joinNonEmpty([$this->value('CountryDialing', $node), $this->value('DialNumber', $node)], ' ')),
-                $channel === 'web' && $uri !== '' => $links[] = ['url' => $uri],
+                str_contains($channel, 'telephone') || $channel === 'phone' => $phone = $phone ?: $this->phoneNumber($node),
+                $uri !== '' && ($channel === 'web' || $this->isHttpUrl($uri)) => $links[] = ['url' => $uri],
                 default => null,
             };
 
             if ($this->first('Address', $node)) {
                 $city = $city ?: $this->value('Address/CityName', $node);
                 $country = $country ?: strtoupper($this->value('Address/CountryCode', $node));
+                $address = $address ?: $this->joinNonEmpty([$this->value('Address/AddressLine', $node), $this->value('Address/PostalCode', $node)]);
             }
         }
 
@@ -251,24 +253,45 @@ class EuropassXmlParser
                     'title' => $this->value('PositionTitle', $position),
                     'subtitle' => $this->value('OrganizationName', $employer),
                     'location' => $location,
-                    'description' => $this->value('Description', $position),
+                    'description' => $this->htmlLines($this->value('Description', $position)),
                 ] + $this->candidatePeriod($this->first('EmploymentPeriod', $position));
             }
         }
+
+        // Europass nu are câmpul „titlu profesional”: se ia funcția actuală (sau cea mai recentă) din experiență.
+        $headline = '';
+        foreach ($experience as $item) {
+            if ($item['current'] && $item['title'] !== '') {
+                $headline = $item['title'];
+
+                break;
+            }
+        }
+        $headline = $headline ?: ($experience[0]['title'] ?? '');
 
         $education = [];
         foreach ($this->all('EducationHistory/EducationOrganizationAttendance', $profile) as $node) {
             $education[] = [
                 'title' => $this->value('EducationDegree/DegreeName', $node) ?: $this->value('EducationDegree/OccupationalSkillsCovered/Description', $node),
                 'subtitle' => $this->value('OrganizationName', $node),
-                'description' => $this->value('Description', $node),
+                'location' => $this->joinNonEmpty([
+                    $this->value('OrganizationContact/Communication/Address/CityName', $node),
+                    strtoupper($this->value('OrganizationContact/Communication/Address/CountryCode', $node)),
+                ]),
+                'description' => $this->htmlLines($this->value('Description', $node)),
             ] + $this->candidatePeriod($this->first('AttendancePeriod', $node));
         }
 
         $locale = strtolower(substr($profile instanceof DOMElement ? $profile->getAttribute('languageCode') : '', 0, 2));
         $locale = in_array($locale, Locale::values(), true) ? $locale : 'en';
 
+        // Limba maternă e în CandidatePerson/PrimaryLanguageCode (text liber, ex. „Romana”).
         $languages = [];
+        $native = $this->value('PrimaryLanguageCode', $person);
+        if ($native !== '') {
+            $languages[] = ['title' => $this->nativeLanguageName($native, $locale), 'native' => true];
+        }
+
         $digital = [];
         foreach ($this->all('PersonQualifications/PersonCompetency', $profile) as $node) {
             $taxonomy = strtolower($this->value('TaxonomyID', $node));
@@ -276,37 +299,63 @@ class EuropassXmlParser
             if ($taxonomy === 'language') {
                 $levels = array_map(fn (DOMNode $score): string => trim($score->textContent), $this->all('CompetencyDimension/Score/ScoreText', $node));
                 $code = strtolower($this->value('CompetencyID', $node));
-                $languages[] = [
-                    'title' => $this->languageFromCode($code, $locale),
-                    'cefr' => $this->overallCefr($levels),
-                    'native' => $levels === [],
-                ];
-            } elseif ($name = $this->value('CompetencyName', $node)) {
+                $title = $this->languageFromCode($code, $locale);
+
+                if ($title !== '' && ! in_array($title, array_column($languages, 'title'), true)) {
+                    $languages[] = [
+                        'title' => $title,
+                        'cefr' => $this->overallCefr($levels),
+                        'native' => $levels === [],
+                    ];
+                }
+            }
+        }
+
+        // Competențele digitale sunt în CandidateProfile/Skills (TaxonomyID Digital_Skill).
+        foreach ($this->all('Skills/PersonCompetency', $profile) as $node) {
+            if ($name = $this->value('CompetencyName', $node)) {
                 $digital[] = ['title' => $name];
             }
         }
 
+        $licences = [];
+        foreach ($this->all('Licenses/License', $root) as $node) {
+            if ($code = $this->value('LicenseTypeCode', $node)) {
+                $licences[] = $code;
+            }
+        }
+
         $birth = $this->value('BirthDate', $person);
+        $summary = $this->htmlLines($this->value('ExecutiveSummary', $profile));
+
+        $sections = [];
+        if ($summary !== '') {
+            $sections[] = ['type' => 'summary', 'items' => [['description' => $summary]]];
+        }
+        $sections[] = ['type' => 'experience', 'items' => $experience];
+        $sections[] = ['type' => 'education', 'items' => $education];
+        $sections[] = ['type' => 'languages', 'items' => $languages];
+        $sections[] = ['type' => 'digital_skills', 'items' => $digital];
+        if ($licences !== []) {
+            $sections[] = ['type' => 'driving_licence', 'items' => [['title' => implode(', ', array_unique($licences))]]];
+        }
 
         return [
             'locale' => $locale,
             'personal' => [
                 'first_name' => $this->value('PersonName/GivenName', $person),
                 'last_name' => $this->value('PersonName/FamilyName', $person),
+                'headline' => $headline,
                 'email' => $email,
                 'phone' => $phone,
+                'address' => $address,
                 'city' => $city,
                 'country' => $country,
                 'nationality' => strtoupper($this->value('NationalityCode', $person)),
                 'birth_date' => preg_match('/^\d{4}-\d{2}-\d{2}/', $birth) ? substr($birth, 0, 10) : '',
                 'links' => $links,
             ],
-            'sections' => [
-                ['type' => 'experience', 'items' => $experience],
-                ['type' => 'education', 'items' => $education],
-                ['type' => 'languages', 'items' => $languages],
-                ['type' => 'digital_skills', 'items' => $digital],
-            ],
+            'sections' => $sections,
         ];
     }
 
@@ -359,6 +408,66 @@ class EuropassXmlParser
         arsort($counts);
 
         return (string) array_key_first($counts);
+    }
+
+    /**
+     * Numărul de telefon: cel formatat sau „+373 69067879” din prefix și număr.
+     */
+    private function phoneNumber(DOMNode $node): string
+    {
+        $formatted = $this->value('FormattedNumber', $node);
+        if ($formatted !== '') {
+            return $formatted;
+        }
+
+        $number = $this->value('DialNumber', $node);
+        $dialing = ltrim($this->value('CountryDialing', $node), '+');
+
+        return $number === '' ? '' : ($dialing !== '' ? '+'.$dialing.' '.$number : $number);
+    }
+
+    private function isHttpUrl(string $value): bool
+    {
+        return (bool) preg_match('#^https?://#i', $value);
+    }
+
+    /**
+     * Limba maternă din text liber („Romana”, „Română”, „Romanian”), în limba CV-ului.
+     */
+    private function nativeLanguageName(string $value, string $locale): string
+    {
+        if (preg_match('/^(?:ro|rom|rum|romana|română|romanian)/iu', trim($value))) {
+            return $this->languageFromCode('ro', $locale);
+        }
+
+        return mb_convert_case(trim($value), MB_CASE_TITLE);
+    }
+
+    /**
+     * Textul unui câmp Europass care e HTML (ex. „&lt;ol&gt;&lt;li&gt;…”, cum îl scrie editorul Europass):
+     * un rând pe paragraf sau punct, punctele cu „• ”. Textul simplu rămâne neschimbat.
+     */
+    private function htmlLines(string $value): string
+    {
+        $value = trim($value);
+
+        if ($value === '' || ! preg_match('#<[a-z][^>]*>#i', $value)) {
+            return $value;
+        }
+
+        $text = (string) preg_replace('#<li[^>]*>#i', "\n• ", $value);
+        $text = (string) preg_replace('#<br\s*/?>|</(?:p|div|li|ol|ul|h[1-6])>#i', "\n", $text);
+        $text = html_entity_decode(strip_tags($text), ENT_QUOTES | ENT_HTML5, 'UTF-8');
+
+        $lines = [];
+        foreach (explode("\n", $text) as $line) {
+            $line = trim((string) preg_replace('/\s+/u', ' ', $line));
+            if ($line !== '') {
+                $lines[] = $line;
+            }
+        }
+
+        return implode("\n", $lines);
     }
 
     /**
