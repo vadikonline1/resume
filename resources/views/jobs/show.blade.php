@@ -65,6 +65,16 @@
 
         <div class="rich-text-view leading-relaxed text-zinc-800 dark:text-zinc-200" data-test="job-public-description">{!! \App\Support\RichText::toHtml($job->text('description', $currentLocale)) !!}</div>
 
+        @if (session('status') === 'job-applied')
+            <flux:callout variant="success" icon="check-circle" data-test="job-applied-flash">
+                <flux:callout.text>{{ __('Your application was sent. You can follow it in your dashboard.') }}</flux:callout.text>
+            </flux:callout>
+        @elseif (session('status') === 'job-already-applied')
+            <flux:callout icon="information-circle" data-test="job-already-applied-flash">
+                <flux:callout.text>{{ __('You have already applied to this posting.') }}</flux:callout.text>
+            </flux:callout>
+        @endif
+
         <section class="rounded-xl border border-zinc-200 bg-white p-5 dark:border-zinc-700 dark:bg-zinc-800" aria-labelledby="how-to-apply">
             <h2 id="how-to-apply" class="text-lg font-semibold">{{ __('How to apply') }}</h2>
             <div class="mt-3 flex flex-wrap items-center gap-3">
@@ -78,6 +88,45 @@
                     <flux:text>{{ __('The company did not add a way to apply.') }}</flux:text>
                 @endunless
             </div>
+        </section>
+
+        <section class="rounded-xl border border-zinc-200 bg-white p-5 dark:border-zinc-700 dark:bg-zinc-800" aria-labelledby="apply-with-cv" data-test="job-cv-apply">
+            <h2 id="apply-with-cv" class="text-lg font-semibold">{{ __('Apply with your CV') }}</h2>
+
+            @auth
+                @if (auth()->user()->isPerson())
+                    @if ($application)
+                        <p class="mt-3 text-sm text-zinc-700 dark:text-zinc-300" data-test="job-application-sent">
+                            {{ __('You applied on :date with the CV “:cv”.', ['date' => $application->created_at->isoFormat('ll'), 'cv' => $application->resume?->title ?? '—']) }}
+                        </p>
+                    @elseif ($resumes->isEmpty())
+                        <p class="mt-3 text-sm text-zinc-600 dark:text-zinc-400">
+                            {{ __('Create a CV first, then come back to apply.') }}
+                            <a href="{{ route('resumes.index') }}" class="underline">{{ __('My CVs') }}</a>
+                        </p>
+                    @else
+                        <form method="POST" action="{{ route('jobs.apply', ['job' => $job->id]) }}" class="mt-4 flex flex-col gap-4" data-test="job-apply-form">
+                            @csrf
+                            <flux:select name="resume_id" :label="__('CV to send')" required data-test="job-apply-resume">
+                                @foreach ($resumes as $resume)
+                                    <flux:select.option :value="$resume->id">{{ $resume->title }}</flux:select.option>
+                                @endforeach
+                            </flux:select>
+                            <flux:textarea name="message" :label="__('Message (optional)')" rows="4" maxlength="2000" data-test="job-apply-message" />
+                            <div>
+                                <flux:button type="submit" variant="primary" icon="paper-airplane" data-test="job-apply-submit">{{ __('Apply') }}</flux:button>
+                            </div>
+                        </form>
+                    @endif
+                @else
+                    <p class="mt-3 text-sm text-zinc-600 dark:text-zinc-400">{{ __('Only candidate accounts can apply with a CV.') }}</p>
+                @endif
+            @else
+                <p class="mt-3 flex flex-wrap items-center gap-3 text-sm text-zinc-600 dark:text-zinc-400">
+                    {{ __('Log in as a candidate to apply with your CV.') }}
+                    <flux:button size="sm" :href="route('login')" data-test="job-apply-login">{{ __('Log in') }}</flux:button>
+                </p>
+            @endauth
         </section>
     </article>
 @endsection

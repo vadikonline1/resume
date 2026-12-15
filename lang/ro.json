@@ -1027,5 +1027,17 @@
     "network": "rețea",
     "relocation": "relocare",
     "username": "utilizator",
-    "work mode": "regim de lucru"
+    "work mode": "regim de lucru",
+    "Jobs you applied to": "Anunțurile la care ai aplicat",
+    "You have not applied to any job posting yet.": "Nu ai aplicat încă la niciun anunț.",
+    "Applied :date": "Aplicat :date",
+    "Your application was sent. You can follow it in your dashboard.": "Candidatura a fost trimisă. O poți urmări în dashboard.",
+    "You have already applied to this posting.": "Ai aplicat deja la acest anunț.",
+    "Apply with your CV": "Aplică cu CV-ul tău",
+    "You applied on :date with the CV “:cv”.": "Ai aplicat pe :date cu CV-ul „:cv”.",
+    "Create a CV first, then come back to apply.": "Întâi creează un CV, apoi revino să aplici.",
+    "CV to send": "CV-ul de trimis",
+    "Apply": "Aplică",
+    "Only candidate accounts can apply with a CV.": "Doar conturile de candidat pot aplica cu un CV.",
+    "Log in as a candidate to apply with your CV.": "Autentifică-te ca si candidat ca să aplici cu CV-ul tău."
 }

@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Enums\EmploymentType;
 use App\Enums\JobRemote;
+use App\Models\JobApplication;
 use App\Models\JobPost;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\RedirectResponse;
@@ -48,10 +49,18 @@ class PublicJobController extends Controller
         ]);
     }
 
-    public function show(int $job): View
+    public function show(Request $request, int $job): View
     {
         $posting = JobPost::query()->listed()->with('company')->findOrFail($job);
+        $user = $request->user();
+        $isCandidate = $user?->isPerson() ?? false;
 
-        return view('jobs.show', ['job' => $posting]);
+        return view('jobs.show', [
+            'job' => $posting,
+            'resumes' => $isCandidate ? $user->resumes()->orderBy('title')->get(['id', 'title']) : collect(),
+            'application' => $isCandidate
+                ? JobApplication::query()->where('job_post_id', $posting->id)->where('user_id', $user->id)->with('resume:id,title')->first()
+                : null,
+        ]);
     }
 }

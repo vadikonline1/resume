@@ -1027,5 +1027,17 @@
     "network": "сеть",
     "relocation": "переезд",
     "username": "имя_пользователя",
-    "work mode": "формат работы"
+    "work mode": "формат работы",
+    "Jobs you applied to": "Вакансии, на которые вы откликнулись",
+    "You have not applied to any job posting yet.": "Вы ещё не откликнулись ни на одну вакансию.",
+    "Applied :date": "Отклик: :date",
+    "Your application was sent. You can follow it in your dashboard.": "Отклик отправлен. Его можно посмотреть в панели управления.",
+    "You have already applied to this posting.": "Вы уже откликнулись на эту вакансию.",
+    "Apply with your CV": "Откликнуться с вашим резюме",
+    "You applied on :date with the CV “:cv”.": "Вы откликнулись :date с резюме «:cv».",
+    "Create a CV first, then come back to apply.": "Сначала создайте резюме, затем вернитесь, чтобы откликнуться.",
+    "CV to send": "Резюме для отправки",
+    "Apply": "Откликнуться",
+    "Only candidate accounts can apply with a CV.": "Откликаться с резюме могут только соискатели.",
+    "Log in as a candidate to apply with your CV.": "Войдите как соискатель, чтобы откликнуться с резюме."
 }

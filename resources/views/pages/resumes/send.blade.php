@@ -31,18 +31,50 @@ new class extends Component {
 
     public bool $attachPdf = true;
 
+    /** Limba pentru care s-a calculat ultimul subiect automat (ca să-l putem înlocui la schimbare). */
+    public ?string $previousLocale = null;
+
     public function mount(Resume $resume): void
     {
         $this->authorize('update', $resume);
 
         $this->resumeId = $resume->id;
         $this->locale = $resume->default_locale;
-        $this->subject = __('CV: :title', ['title' => $resume->title]);
+        $this->previousLocale = $this->locale;
+        $this->subject = $this->defaultSubject($resume, $this->locale);
+    }
+
+    /**
+     * Schimbarea limbii CV-ului schimbă și subiectul, dar doar dacă persoana nu l-a editat deja.
+     */
+    public function updatedLocale(string $value): void
+    {
+        $resume = $this->resume;
+
+        if ($this->subject === $this->defaultSubject($resume, $this->previousLocale ?? $resume->default_locale)) {
+            $this->subject = $this->defaultSubject($resume, $value);
+        }
+
+        $this->previousLocale = $value;
     }
 
     public function rendering(View $view): void
     {
         $view->title(__('Send by email').' – '.$this->resume->title);
+    }
+
+    /**
+     * Subiectul propus: Headline-ul CV-ului în limba aleasă (sau în limba implicită, apoi titlul CV-ului).
+     */
+    private function defaultSubject(Resume $resume, string $locale): string
+    {
+        $headline = trim((string) $resume->personal?->getTranslation('headline', $locale, false));
+
+        if ($headline === '') {
+            $headline = trim((string) $resume->personal?->getTranslation('headline', $resume->default_locale, false));
+        }
+
+        return $headline !== '' ? $headline : __('CV: :title', ['title' => $resume->title]);
     }
 
     #[Computed]

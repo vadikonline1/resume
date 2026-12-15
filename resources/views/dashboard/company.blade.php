@@ -19,7 +19,7 @@
             </div>
         </div>
 
-        <div class="grid gap-4 md:grid-cols-3">
+        <div class="grid gap-4 md:grid-cols-2">
             <div class="rounded-xl border border-zinc-200 p-5 dark:border-zinc-700">
                 <flux:text>{{ __('Members') }}</flux:text>
                 <div class="mt-1 text-2xl font-semibold" data-test="company-members-count">{{ $company->members()->count() }}</div>
@@ -27,11 +27,6 @@
             <div class="rounded-xl border border-zinc-200 p-5 dark:border-zinc-700">
                 <flux:text>{{ __('Pending invitations') }}</flux:text>
                 <div class="mt-1 text-2xl font-semibold">{{ $company->invitations()->count() }}</div>
-            </div>
-            <div class="rounded-xl border border-zinc-200 p-5 dark:border-zinc-700">
-                <flux:text>{{ __('Job openings') }}</flux:text>
-                <div class="mt-1 text-2xl font-semibold">0</div>
-                <flux:badge size="sm" class="mt-2">{{ __('Coming soon') }}</flux:badge>
             </div>
         </div>
 

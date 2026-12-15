@@ -10,35 +10,15 @@
         <link rel="alternate" hreflang="x-default" href="{{ route('home') }}" />
     </head>
     <body class="min-h-screen bg-white text-zinc-800 antialiased dark:bg-zinc-900 dark:text-zinc-100">
-        <header class="border-b border-zinc-200 bg-white/80 backdrop-blur dark:border-zinc-800 dark:bg-zinc-900/80">
-            <div class="mx-auto flex max-w-6xl items-center justify-between gap-4 px-6 py-4">
-                <x-app-logo href="{{ route('home') }}" wire:navigate />
-
-                <nav class="flex items-center gap-2" aria-label="{{ __('Main') }}">
-                    <a href="#features" class="hidden px-3 py-2 text-sm text-zinc-600 hover:text-zinc-900 sm:inline dark:text-zinc-400 dark:hover:text-white">{{ __('Features') }}</a>
-                    <a href="#how-it-works" class="hidden px-3 py-2 text-sm text-zinc-600 hover:text-zinc-900 sm:inline dark:text-zinc-400 dark:hover:text-white">{{ __('How it works') }}</a>
-                    <a href="#jobs" class="hidden px-3 py-2 text-sm text-zinc-600 hover:text-zinc-900 md:inline dark:text-zinc-400 dark:hover:text-white">{{ __('Job postings') }}</a>
-                    <a href="#companies" class="hidden px-3 py-2 text-sm text-zinc-600 hover:text-zinc-900 md:inline dark:text-zinc-400 dark:hover:text-white">{{ __('For companies') }}</a>
-
-                    <x-locale-switcher />
-
-                    @auth
-                        <flux:button variant="primary" size="sm" :href="route('dashboard')" wire:navigate data-test="home-dashboard-link">
-                            {{ __('Dashboard') }}
-                        </flux:button>
-                    @else
-                        <flux:button variant="ghost" size="sm" :href="route('login')" wire:navigate data-test="home-login-link">
-                            {{ __('Log in') }}
-                        </flux:button>
-                        @if (Route::has('register'))
-                            <flux:button variant="primary" size="sm" :href="route('register')" wire:navigate data-test="home-register-link">
-                                {{ __('Create account') }}
-                            </flux:button>
-                        @endif
-                    @endauth
-                </nav>
-            </div>
-        </header>
+        <x-public-header
+            :current="'home'"
+            :links="[
+                ['key' => 'features', 'href' => '#features', 'label' => __('Features')],
+                ['key' => 'how', 'href' => '#how-it-works', 'label' => __('How it works')],
+                ['key' => 'jobs', 'href' => route('jobs.index', app()->getLocale()), 'label' => __('Job postings')],
+                ['key' => 'companies', 'href' => '#companies', 'label' => __('For companies')],
+            ]"
+        />
 
         <main>
             {{-- Hero --}}

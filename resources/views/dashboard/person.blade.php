@@ -60,3 +60,23 @@
         </li>
     </ul>
 </div>
+
+@php($applications = \App\Models\JobApplication::query()->where('user_id', auth()->id())->whereHas('job')->with(['job.company', 'resume:id,title'])->latest()->limit(20)->get())
+<div class="rounded-xl border border-zinc-200 p-5 dark:border-zinc-700" data-test="dashboard-applications">
+    <flux:heading>{{ __('Jobs you applied to') }}</flux:heading>
+    @if ($applications->isEmpty())
+        <flux:text class="mt-2" data-test="dashboard-applications-empty">{{ __('You have not applied to any job posting yet.') }}</flux:text>
+    @else
+        <ul class="mt-3 divide-y divide-zinc-200 text-sm dark:divide-zinc-700" data-test="dashboard-applications-list">
+            @foreach ($applications as $application)
+                <li class="flex flex-wrap items-center justify-between gap-2 py-3" wire:key="application-{{ $application->id }}" data-test="dashboard-application">
+                    <div class="min-w-0">
+                        <a href="{{ route('jobs.show', ['locale' => app()->getLocale(), 'job' => $application->job_post_id]) }}" class="font-medium hover:underline">{{ $application->job->text('title', app()->getLocale()) }}</a>
+                        <div class="text-zinc-600 dark:text-zinc-400">{{ $application->job->company->name }}@if ($application->resume) · {{ $application->resume->title }}@endif</div>
+                    </div>
+                    <span class="whitespace-nowrap text-xs text-zinc-500">{{ __('Applied :date', ['date' => $application->created_at->isoFormat('ll')]) }}</span>
+                </li>
+            @endforeach
+        </ul>
+    @endif
+</div>

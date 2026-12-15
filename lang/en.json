@@ -1027,5 +1027,17 @@
     "network": "network",
     "relocation": "relocation",
     "username": "username",
-    "work mode": "work mode"
+    "work mode": "work mode",
+    "Jobs you applied to": "Jobs you applied to",
+    "You have not applied to any job posting yet.": "You have not applied to any job posting yet.",
+    "Applied :date": "Applied :date",
+    "Your application was sent. You can follow it in your dashboard.": "Your application was sent. You can follow it in your dashboard.",
+    "You have already applied to this posting.": "You have already applied to this posting.",
+    "Apply with your CV": "Apply with your CV",
+    "You applied on :date with the CV “:cv”.": "You applied on :date with the CV “:cv”.",
+    "Create a CV first, then come back to apply.": "Create a CV first, then come back to apply.",
+    "CV to send": "CV to send",
+    "Apply": "Apply",
+    "Only candidate accounts can apply with a CV.": "Only candidate accounts can apply with a CV.",
+    "Log in as a candidate to apply with your CV.": "Log in as a candidate to apply with your CV."
 }

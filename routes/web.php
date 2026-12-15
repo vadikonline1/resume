@@ -2,6 +2,7 @@
 
 use App\Enums\Locale;
 use App\Http\Controllers\HomeController;
+use App\Http\Controllers\JobApplicationController;
 use App\Http\Controllers\LegalController;
 use App\Http\Controllers\LocaleController;
 use App\Http\Controllers\PublicJobController;
@@ -63,6 +64,11 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::livewire('{resume}/translate', 'pages::resumes.translate')->name('resumes.translate');
         Route::livewire('{resume}/send', 'pages::resumes.send')->name('resumes.send');
     });
+    // Candidaturile persoanelor la anunțurile companiilor: apar doar în dashboard, la „Anunțurile la care ai aplicat”.
+    Route::middleware('role:person')->post('jobs/{job}/apply', [JobApplicationController::class, 'store'])
+        ->whereNumber('job')
+        ->name('jobs.apply');
+
     // Statisticile CV-urilor (docs/PLAN.md §9)
     Route::livewire('stats', 'pages::stats.index')->middleware('role:person')->name('stats');
 

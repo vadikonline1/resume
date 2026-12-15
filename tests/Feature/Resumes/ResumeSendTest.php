@@ -324,3 +324,64 @@ test('a CV made private after queueing is not sent', function () {
         ->and($send->fresh()->error)->toBe('cv_not_public');
     Mail::assertNothingSent();
 });
+
+// ---- Fiecare companie primește emailul doar către ea ----
+
+test('each company gets its own email, addressed only to it, never in TO or CC together', function () {
+    Mail::fake();
+    $resume = publicCvForSending();
+    $addresses = ['hr@firma.md', 'jobs@other.example.com', 'cariere@third.example.com'];
+
+    Queue::fake();
+    sendForm($resume)
+        ->set('emails', implode(', ', $addresses))
+        ->set('subject', 'Candidatură developer')
+        ->call('send')
+        ->assertHasNoErrors();
+
+    Queue::assertPushed(SendResumeEmail::class, 3);
+
+    foreach (ResumeSend::all() as $send) {
+        (new SendResumeEmail($send->id))->handle();
+    }
+
+    Mail::assertSentCount(3);
+
+    foreach ($addresses as $address) {
+        Mail::assertSent(ResumeSendMail::class, function (ResumeSendMail $mail) use ($address) {
+            return count($mail->to) === 1
+                && $mail->hasTo($address)
+                && $mail->cc === []
+                && $mail->bcc === [];
+        });
+    }
+});
+
+// ---- Subiectul se completează cu Headline-ul CV-ului ----
+
+test('the subject is prefilled with the CV headline and follows the CV language until edited', function () {
+    $resume = publicCvForSending();
+    $resume->update(['default_locale' => 'ro', 'enabled_locales' => ['ro', 'en']]);
+    $resume->personal->setTranslation('headline', 'ro', 'Dezvoltator PHP')
+        ->setTranslation('headline', 'en', 'PHP developer')
+        ->save();
+
+    sendForm($resume)
+        ->assertSet('subject', 'Dezvoltator PHP')
+        ->set('locale', 'en')
+        ->assertSet('subject', 'PHP developer')
+        ->set('subject', 'Aplicație personalizată')
+        ->set('locale', 'ro')
+        ->assertSet('subject', 'Aplicație personalizată');
+});
+
+test('the subject falls back to the default-language headline, then to the CV title', function () {
+    $resume = publicCvForSending();
+    $resume->update(['default_locale' => 'ro', 'enabled_locales' => ['ro', 'en']]);
+    $resume->personal->setTranslation('headline', 'ro', 'Dezvoltator PHP')->save();
+
+    sendForm($resume)->set('locale', 'en')->assertSet('subject', 'Dezvoltator PHP');
+
+    $resume->personal->setTranslation('headline', 'ro', '')->save();
+    sendForm($resume)->assertSet('subject', 'CV: '.$resume->title);
+});
