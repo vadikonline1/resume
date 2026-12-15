@@ -14,8 +14,8 @@
         @include('templates._partials.base-css', ['root' => '.cv-slate'])
         .cv-slate { font-family: {!! $font !!}; @if (! $pdf) background: #fff; @endif }
         .cv-slate .cv-head { background: {{ $accent }}; color: #fff; text-align: center; @if ($pdf) height: 32mm; overflow: hidden; padding: 6mm 0 0 0; @else padding: 22pt 28pt; @endif }
-        .cv-slate .cv-name { font-size: 22pt; font-weight: bold; letter-spacing: 2pt; text-transform: uppercase; color: #fff; }
-        .cv-slate .cv-pill { display: inline-block; margin-top: 8pt; border: 1pt solid #fff; border-radius: 10pt; padding: 2pt 12pt; font-size: 9pt; letter-spacing: 1pt; text-transform: uppercase; color: #fff; }
+        .cv-slate .cv-name { font-size: 22pt; font-weight: bold; letter-spacing: 2pt; color: #fff; }
+        .cv-slate .cv-pill { display: inline-block; margin-top: 8pt; border: 1pt solid #fff; border-radius: 10pt; padding: 2pt 12pt; font-size: 9.5pt; letter-spacing: 1pt; color: #fff; }
         .cv-slate .cv-side { width: 32%; background: #e9ecef; padding: 18pt 16pt; }
         .cv-slate .cv-main { padding: 18pt 0 0 22pt; }
         .cv-slate .cv-side-abs { position: absolute; left: 0; top: 46mm; width: 64mm; padding: 6mm 8mm 0 14mm; }

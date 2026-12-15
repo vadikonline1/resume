@@ -16,8 +16,8 @@
         .cv-navy { font-family: {!! $font !!}; @if (! $pdf) background: #fff; @endif }
         .cv-navy .cv-head { background: #1f2a44; color: #fff; text-align: center; @if ($pdf) height: 42mm; overflow: hidden; padding-top: 7mm; @else padding: 26pt 30pt 22pt; @endif }
         .cv-navy .cv-initials { color: {{ $accent }}; font-size: 11pt; letter-spacing: 3pt; }
-        .cv-navy .cv-name { font-size: 22pt; font-weight: bold; letter-spacing: 3pt; text-transform: uppercase; margin-top: 4pt; line-height: 1.15; }
-        .cv-navy .cv-headline { color: {{ $accent }}; font-size: 9pt; letter-spacing: 2pt; text-transform: uppercase; margin-top: 4pt; }
+        .cv-navy .cv-name { font-size: 22pt; font-weight: bold; letter-spacing: 3pt; margin-top: 4pt; line-height: 1.15; }
+        .cv-navy .cv-headline { color: {{ $accent }}; font-size: 9.5pt; letter-spacing: 1pt; margin-top: 4pt; }
         .cv-navy .cv-contacts { margin-top: 12pt; }
         .cv-navy .cv-contacts td { text-align: center; font-size: 8.5pt; color: #fff; border-left: 0.6pt solid rgba(255,255,255,0.4); padding: 0 8pt; }
         .cv-navy .cv-contacts td:first-child { border-left: 0; }
