@@ -2,6 +2,7 @@
 
 namespace App\Http\Middleware;
 
+use App\Support\Captcha;
 use Closure;
 use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\Response;
@@ -14,18 +15,43 @@ use Symfony\Component\HttpFoundation\Response;
  */
 class SecurityHeaders
 {
-    /** Politica de conținut. 'unsafe-eval' e cerut de Alpine (inclus în Livewire și Flux). */
-    public const CONTENT_SECURITY_POLICY = "default-src 'self'; "
-        ."script-src 'self' 'unsafe-inline' 'unsafe-eval'; "
-        ."style-src 'self' 'unsafe-inline'; "
-        ."img-src 'self' data: blob:; "
-        ."font-src 'self' data:; "
-        ."connect-src 'self'; "
-        ."frame-src 'self'; "
-        ."frame-ancestors 'none'; "
-        ."object-src 'none'; "
-        ."base-uri 'self'; "
-        ."form-action 'self'";
+    /**
+     * Directivele politicii de conținut. 'unsafe-eval' e cerut de Alpine (inclus în Livewire și Flux).
+     * Originile widgetului anti-robot (Turnstile sau reCAPTCHA) se adaugă doar când e activ (App\Support\Captcha).
+     *
+     * @return array<string, list<string>>
+     */
+    public static function directives(): array
+    {
+        return [
+            'default-src' => ["'self'"],
+            'script-src' => ["'self'", "'unsafe-inline'", "'unsafe-eval'"],
+            'style-src' => ["'self'", "'unsafe-inline'"],
+            'img-src' => ["'self'", 'data:', 'blob:'],
+            'font-src' => ["'self'", 'data:'],
+            'connect-src' => ["'self'"],
+            'frame-src' => ["'self'"],
+            'frame-ancestors' => ["'none'"],
+            'object-src' => ["'none'"],
+            'base-uri' => ["'self'"],
+            'form-action' => ["'self'"],
+        ];
+    }
+
+    public static function policy(): string
+    {
+        $directives = self::directives();
+
+        foreach (Captcha::cspOrigins() as $name => $origins) {
+            $directives[$name] = [...$directives[$name], ...$origins];
+        }
+
+        return implode('; ', array_map(
+            fn (string $name, array $sources) => $name.' '.implode(' ', $sources),
+            array_keys($directives),
+            array_values($directives),
+        ));
+    }
 
     public function handle(Request $request, Closure $next): Response
     {
@@ -40,7 +66,7 @@ class SecurityHeaders
         ];
 
         if (config('security.csp')) {
-            $defaults['Content-Security-Policy'] = self::CONTENT_SECURITY_POLICY;
+            $defaults['Content-Security-Policy'] = self::policy();
         }
 
         if (config('security.hsts') && $request->isSecure()) {

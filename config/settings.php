@@ -47,6 +47,16 @@ return [
                 'OLLAMA_URL' => ['type' => 'url', 'label' => 'Ollama URL'],
             ],
         ],
+        'captcha' => [
+            'label' => 'Anti-bot protection (captcha)',
+            'keys' => [
+                'CAPTCHA_PROVIDER' => ['type' => 'select', 'label' => 'Captcha provider (if both are set)', 'options' => ['turnstile', 'recaptcha']],
+                'TURNSTILE_SITE_KEY' => ['type' => 'text', 'label' => 'Turnstile site key'],
+                'TURNSTILE_SECRET' => ['type' => 'secret', 'label' => 'Turnstile secret key'],
+                'RECAPTCHA_SITE_KEY' => ['type' => 'text', 'label' => 'reCAPTCHA site key'],
+                'RECAPTCHA_SECRET' => ['type' => 'secret', 'label' => 'reCAPTCHA secret key'],
+            ],
+        ],
         'notifications' => [
             'label' => 'Notification log',
             'keys' => [

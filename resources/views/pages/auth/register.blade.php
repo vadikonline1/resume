@@ -117,6 +117,8 @@
 
             <x-password-match />
 
+            <x-captcha />
+
             <div class="flex items-center justify-end">
                 <flux:button type="submit" variant="primary" class="w-full" data-test="register-user-button" x-bind:disabled="! canSubmit" :loading="false">
                     {{ __('Create account') }}

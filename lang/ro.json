@@ -1040,5 +1040,6 @@
     "Apply": "Aplică",
     "Only candidate accounts can apply with a CV.": "Doar conturile de candidat pot aplica cu un CV.",
     "Log in as a candidate to apply with your CV.": "Autentifică-te ca si candidat ca să aplici cu CV-ul tău.",
-    "Menu": "Meniu"
+    "Menu": "Meniu",
+    "The anti-bot check failed. Please try again.": "Verificarea anti-robot nu a trecut. Încearcă din nou."
 }

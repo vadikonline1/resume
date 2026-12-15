@@ -10,13 +10,13 @@ test('web responses carry the security headers', function () {
     $response->assertHeader('X-Content-Type-Options', 'nosniff');
     $response->assertHeader('X-Frame-Options', 'DENY');
     $response->assertHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
-    $response->assertHeader('Content-Security-Policy', SecurityHeaders::CONTENT_SECURITY_POLICY);
+    $response->assertHeader('Content-Security-Policy', SecurityHeaders::policy());
     $response->assertHeader('Cross-Origin-Opener-Policy', 'same-origin');
     expect($response->headers->get('Permissions-Policy'))->toContain('camera=()');
 });
 
 test('the content security policy forbids framing and foreign objects', function () {
-    $csp = SecurityHeaders::CONTENT_SECURITY_POLICY;
+    $csp = SecurityHeaders::policy();
 
     expect($csp)
         ->toContain("default-src 'self'")

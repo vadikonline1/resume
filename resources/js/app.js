@@ -1,3 +1,5 @@
+import './captcha.js';
+
 // Validare live pentru formularele cu parolă nouă (înregistrare, resetare parolă):
 // bifează cerințele parolei pe măsură ce scrii și ține butonul blocat până când
 // formularul e valid. Serverul validează oricum la trimitere.

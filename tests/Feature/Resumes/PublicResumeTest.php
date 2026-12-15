@@ -375,3 +375,51 @@ test('the contact email is written in the owner language', function () {
 
     Notification::assertSentTo($resume->user, ResumeContactMessage::class, fn (ResumeContactMessage $n) => $n->locale === 'ru');
 });
+
+// ---- Anti-robot pe formularul „Contactează” ----
+
+test('the contact form shows the captcha only when it is configured', function () {
+    $resume = publicResume();
+
+    $this->get(publicUrl($resume))->assertDontSee('data-test="captcha"', false);
+
+    config(['captcha.providers.turnstile.site_key' => 'ts-site', 'captcha.providers.turnstile.secret' => 'ts-secret']);
+
+    $this->get(publicUrl($resume))->assertSee('data-test="captcha"', false);
+});
+
+test('a contact message without a valid captcha token is not sent', function () {
+    Notification::fake();
+    config(['captcha.providers.turnstile.site_key' => 'ts-site', 'captcha.providers.turnstile.secret' => 'ts-secret']);
+    \Illuminate\Support\Facades\Http::fake(['challenges.cloudflare.com/*' => \Illuminate\Support\Facades\Http::response(['success' => false])]);
+    $resume = publicResume();
+
+    $this->from(publicUrl($resume))
+        ->post(publicUrl($resume, 'ro', '/contact'), [
+            'name' => 'HR Demo',
+            'email' => 'hr@company.test',
+            'message' => 'Bună ziua, vă invităm la un interviu.',
+            'cf-turnstile-response' => 'bad-token',
+        ])
+        ->assertSessionHasErrors(['captcha'], errorBag: 'contact');
+
+    Notification::assertNothingSent();
+});
+
+test('a contact message with a valid captcha token is sent', function () {
+    Notification::fake();
+    config(['captcha.providers.turnstile.site_key' => 'ts-site', 'captcha.providers.turnstile.secret' => 'ts-secret']);
+    \Illuminate\Support\Facades\Http::fake(['challenges.cloudflare.com/*' => \Illuminate\Support\Facades\Http::response(['success' => true])]);
+    $resume = publicResume();
+
+    $this->from(publicUrl($resume))
+        ->post(publicUrl($resume, 'ro', '/contact'), [
+            'name' => 'HR Demo',
+            'email' => 'hr@company.test',
+            'message' => 'Bună ziua, vă invităm la un interviu.',
+            'cf-turnstile-response' => 'good-token',
+        ])
+        ->assertSessionHas('contact-sent');
+
+    Notification::assertSentTo($resume->user, ResumeContactMessage::class);
+});

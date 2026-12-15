@@ -120,6 +120,8 @@
                             <div class="absolute -left-[9999px] h-px w-px overflow-hidden" aria-hidden="true">
                                 <label>Website <input type="text" name="website" tabindex="-1" autocomplete="off"></label>
                             </div>
+                            <x-captcha bag="contact" />
+
                             <div>
                                 <flux:button type="submit" variant="primary" icon="paper-airplane" data-test="contact-submit">{{ __('Send message') }}</flux:button>
                             </div>

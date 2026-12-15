@@ -74,6 +74,8 @@ Parola se folosește doar la creare; ulterior o schimbi din interfață sau rule
 `php artisan app:ensure-admin --reset-password`. Fără Docker (IIS, shared hosting) rulezi
 `php artisan app:ensure-admin` o dată, după `migrate`.
 
+Protecția anti-robot (reCAPTCHA sau Cloudflare Turnstile) e opțională și se configurează prin `RECAPTCHA_*`, `TURNSTILE_*` și `CAPTCHA_PROVIDER`: vezi [`docs/captcha.md`](docs/captcha.md).
+
 ### Roluri și limbi
 
 - La înregistrare alegi tipul contului: **candidat** sau **companie** (pentru companie se creează și profilul companiei, cu tine ca proprietar). Proprietarii invită membri pe email din *Companie → Membri*.

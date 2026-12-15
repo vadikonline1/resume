@@ -6,6 +6,7 @@ use App\Http\Middleware\EnsureUserIsNotSuspended;
 use App\Http\Middleware\ForceJsonResponse;
 use App\Http\Middleware\LogApiRequest;
 use App\Http\Middleware\SecurityHeaders;
+use App\Http\Middleware\VerifyCaptcha;
 use App\Http\Middleware\SetLocale;
 use App\Support\SecretsEnvironment;
 use Illuminate\Foundation\Application;
@@ -30,6 +31,8 @@ $app = Application::configure(basePath: dirname(__DIR__))
         $middleware->web(append: [
             SetLocale::class,
             EnsureUserIsNotSuspended::class,
+            // Anti-robot (config/captcha.php): doar dacă e configurat reCAPTCHA sau Turnstile.
+            VerifyCaptcha::class,
         ]);
 
         // API-ul companiilor (docs/PLAN.md §4): JSON mereu, jurnal al cererilor, token legat de companie.
