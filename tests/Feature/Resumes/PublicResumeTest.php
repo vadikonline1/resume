@@ -4,6 +4,7 @@ use App\Models\Resume;
 use App\Models\User;
 use App\Notifications\ResumeContactMessage;
 use Database\Seeders\DemoResumeSeeder;
+use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
@@ -391,7 +392,7 @@ test('the contact form shows the captcha only when it is configured', function (
 test('a contact message without a valid captcha token is not sent', function () {
     Notification::fake();
     config(['captcha.providers.turnstile.site_key' => 'ts-site', 'captcha.providers.turnstile.secret' => 'ts-secret']);
-    \Illuminate\Support\Facades\Http::fake(['challenges.cloudflare.com/*' => \Illuminate\Support\Facades\Http::response(['success' => false])]);
+    Http::fake(['challenges.cloudflare.com/*' => Http::response(['success' => false])]);
     $resume = publicResume();
 
     $this->from(publicUrl($resume))
@@ -409,7 +410,7 @@ test('a contact message without a valid captcha token is not sent', function () 
 test('a contact message with a valid captcha token is sent', function () {
     Notification::fake();
     config(['captcha.providers.turnstile.site_key' => 'ts-site', 'captcha.providers.turnstile.secret' => 'ts-secret']);
-    \Illuminate\Support\Facades\Http::fake(['challenges.cloudflare.com/*' => \Illuminate\Support\Facades\Http::response(['success' => true])]);
+    Http::fake(['challenges.cloudflare.com/*' => Http::response(['success' => true])]);
     $resume = publicResume();
 
     $this->from(publicUrl($resume))
