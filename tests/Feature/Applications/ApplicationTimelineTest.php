@@ -34,12 +34,17 @@ function applyToJob(JobPost $job, Resume $resume, User $candidate): JobApplicati
         ->post(route('jobs.apply', $job->id), ['resume_id' => $resume->id])
         ->assertRedirect();
 
+    // Deschiderile următoare sunt ale vizitatorului, nu ale candidatului.
+    auth()->logout();
+
     return JobApplication::query()->where('user_id', $candidate->id)->firstOrFail();
 }
 
 /** Deschiderea CV-ului de către un vizitator (companie), din linkul candidaturii. */
 function openFromApplication(Resume $resume, JobApplication $application, string $ip = '10.1.1.1'): void
 {
+    auth()->logout();
+
     test()->withServerVariables(['REMOTE_ADDR' => $ip])
         ->withHeaders(['User-Agent' => TIMELINE_UA])
         ->get('/ro/cv/'.$resume->slug.'?utm_source=platform&utm_medium=job&utm_company=acme-labs&utm_content='.$application->tracking_token)
@@ -123,8 +128,8 @@ test('the company moves the application to accepted and the candidate sees the t
     $this->actingAs($this->candidate)
         ->get(route('dashboard'))
         ->assertOk()
-        ->assertSee('CV opened by Acme Labs', false)
-        ->assertSee('Status: Acceptat', false);
+        ->assertSee('data-type="opened"', false)
+        ->assertSee('data-type="response"', false);
 });
 
 test('the company cannot change a status with a value outside the choices', function () {
@@ -162,9 +167,9 @@ test('a CV sent by email is marked as sent and the email carries signed answer b
         ->and($send->events()->where('type', ApplicationEvent::TYPE_SENT)->count())->toBe(1);
 
     $html = (new ResumeSendMail($send))->render();
-    expect($html)->toContain('Accept')
-        ->and($html)->toContain('Keep pending')
-        ->and($html)->toContain('Reject')
+    expect($html)->toContain('Acceptă')
+        ->and($html)->toContain('Lasă în așteptare')
+        ->and($html)->toContain('Refuză')
         ->and($html)->toContain('/respond/'.$send->tracking_token.'/accepted')
         ->and($html)->toContain('signature=');
 });

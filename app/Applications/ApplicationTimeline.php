@@ -50,7 +50,10 @@ class ApplicationTimeline
             return;
         }
 
-        $application = JobApplication::query()->with('job.company')->find($applicationId);
+        // Anunțul poate fi șters (soft delete): cronologia păstrează numele firmei.
+        $application = JobApplication::query()
+            ->with(['job' => fn ($query) => $query->withTrashed()->with('company')])
+            ->find($applicationId);
         if ($application === null) {
             return;
         }
@@ -58,7 +61,7 @@ class ApplicationTimeline
         $this->log(ApplicationEvent::TYPE_OPENED, [
             'user_id' => $application->user_id,
             'job_application_id' => $application->id,
-            'actor' => $application->job?->company?->name,
+            'actor' => $application->job->company->name,
         ]);
     }
 

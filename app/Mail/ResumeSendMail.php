@@ -91,21 +91,19 @@ class ResumeSendMail extends Mailable
     /**
      * Butoanele pentru companie: acceptă, lasă în așteptare, refuză. Linkurile sunt semnate și duc la o pagină de confirmare.
      *
-     * @return list<array{label: string, url: string, color: string}>
+     * @return array<int, array{label: string, url: string, color: string}>
      */
     private function responseLinks(): array
     {
-        $colors = [
-            ApplicationStatus::Accepted->value => '#16a34a',
-            ApplicationStatus::Pending->value => '#52525b',
-            ApplicationStatus::Rejected->value => '#dc2626',
-        ];
-
         return collect(ApplicationStatus::chosenByCompany())
             ->map(fn (ApplicationStatus $status) => [
                 'label' => $status->actionLabel(),
                 'url' => URL::signedRoute('resumes.send.respond', ['token' => $this->send->tracking_token, 'decision' => $status->value]),
-                'color' => $colors[$status->value],
+                'color' => match ($status) {
+                    ApplicationStatus::Accepted => '#16a34a',
+                    ApplicationStatus::Rejected => '#dc2626',
+                    default => '#52525b',
+                },
             ])
             ->values()
             ->all();

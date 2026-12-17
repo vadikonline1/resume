@@ -16,7 +16,11 @@ enum ApplicationStatus: string
 
     case NoResponse = 'no_response';
 
-    /** Statusurile pe care le poate alege compania (fără „fără răspuns”, care e automat). */
+    /**
+     * Statusurile pe care le poate alege compania (fără „fără răspuns”, care e automat).
+     *
+     * @return list<self>
+     */
     public static function chosenByCompany(): array
     {
         return [self::Pending, self::Accepted, self::Rejected];
