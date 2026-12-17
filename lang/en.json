@@ -1068,5 +1068,19 @@
     "Thank you. The answer is saved: :status.": "Thank you. The answer is saved: :status.",
     "The CV is private, so companies cannot open it.": "The CV is private, so companies cannot open it.",
     "The status was updated.": "The status was updated.",
-    "You applied": "You applied"
+    "You applied": "You applied",
+    "IT and telecom": "IT and telecom",
+    "Sales": "Sales",
+    "Marketing and PR": "Marketing and PR",
+    "Finance and accounting": "Finance and accounting",
+    "Human resources": "Human resources",
+    "Design and creative": "Design and creative",
+    "Production, logistics, construction": "Production, logistics, construction",
+    "Healthcare": "Healthcare",
+    "Hospitality and services": "Hospitality and services",
+    "Other fields": "Other fields",
+    "Category": "Category",
+    "No category": "No category",
+    "Public CVs are shared in the Telegram group, in the topic of the chosen category. Private and link-only CVs are never shared.": "Public CVs are shared in the Telegram group, in the topic of the chosen category. Private and link-only CVs are never shared.",
+    "New job": "New job"
 }

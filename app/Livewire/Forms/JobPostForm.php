@@ -4,6 +4,7 @@ namespace App\Livewire\Forms;
 
 use App\Enums\EmploymentType;
 use App\Enums\JobRemote;
+use App\Enums\PostCategory;
 use App\Models\JobPost;
 use App\Support\RichText;
 use Illuminate\Validation\Rule;
@@ -22,6 +23,8 @@ class JobPostForm extends Form
     public string $remote = JobRemote::Onsite->value;
 
     public ?string $employment_type = null;
+
+    public ?string $category = null;
 
     public ?string $salary_min = null;
 
@@ -43,6 +46,7 @@ class JobPostForm extends Form
         $this->location = $job->location;
         $this->remote = $job->remote->value;
         $this->employment_type = $job->employment_type?->value;
+        $this->category = $job->category?->value;
         $this->salary_min = $job->salary_min !== null ? (string) $job->salary_min : null;
         $this->salary_max = $job->salary_max !== null ? (string) $job->salary_max : null;
         $this->currency = $job->currency;
@@ -62,7 +66,7 @@ class JobPostForm extends Form
             $this->blanksToNull($this->description),
         );
 
-        foreach (['location', 'employment_type', 'salary_min', 'salary_max', 'currency', 'apply_url', 'apply_email'] as $field) {
+        foreach (['location', 'employment_type', 'category', 'salary_min', 'salary_max', 'currency', 'apply_url', 'apply_email'] as $field) {
             $this->{$field} = $this->blankToNull($this->{$field});
         }
     }
@@ -82,6 +86,7 @@ class JobPostForm extends Form
             'location' => ['nullable', 'string', 'max:150'],
             'remote' => ['required', Rule::enum(JobRemote::class)],
             'employment_type' => ['nullable', Rule::enum(EmploymentType::class)],
+            'category' => ['nullable', Rule::enum(PostCategory::class)],
             'salary_min' => ['nullable', 'integer', 'min:0', 'max:100000000', $this->salaryNeedsCurrency(...)],
             'salary_max' => ['nullable', 'integer', 'min:0', 'max:100000000', $this->salaryNeedsCurrency(...), $this->salaryRangeIsValid(...)],
             'currency' => ['nullable', Rule::in(config('jobs.currencies'))],
@@ -132,6 +137,7 @@ class JobPostForm extends Form
             'location' => $this->location,
             'remote' => $this->remote,
             'employment_type' => $this->employment_type,
+            'category' => $this->category,
             'salary_min' => $this->salary_min !== null ? (int) $this->salary_min : null,
             'salary_max' => $this->salary_max !== null ? (int) $this->salary_max : null,
             'currency' => $this->currency,

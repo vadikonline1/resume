@@ -1068,5 +1068,19 @@
     "Thank you. The answer is saved: :status.": "Mulțumim. Răspunsul a fost salvat: :status.",
     "The CV is private, so companies cannot open it.": "CV-ul este privat, deci companiile nu îl pot deschide.",
     "The status was updated.": "Statusul a fost actualizat.",
-    "You applied": "Ai aplicat"
+    "You applied": "Ai aplicat",
+    "IT and telecom": "IT și telecomunicații",
+    "Sales": "Vânzări",
+    "Marketing and PR": "Marketing și PR",
+    "Finance and accounting": "Finanțe și contabilitate",
+    "Human resources": "Resurse umane",
+    "Design and creative": "Design și creație",
+    "Production, logistics, construction": "Producție, logistică, construcții",
+    "Healthcare": "Sănătate",
+    "Hospitality and services": "Turism, HoReCa și servicii",
+    "Other fields": "Alte domenii",
+    "Category": "Categorie",
+    "No category": "Fără categorie",
+    "Public CVs are shared in the Telegram group, in the topic of the chosen category. Private and link-only CVs are never shared.": "CV-urile publice se publică în grupul Telegram, în topicul categoriei alese. CV-urile private sau cele doar prin link nu se publică niciodată.",
+    "New job": "Loc de muncă nou"
 }

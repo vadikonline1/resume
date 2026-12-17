@@ -1068,5 +1068,19 @@
     "Thank you. The answer is saved: :status.": "Спасибо. Ответ сохранён: :status.",
     "The CV is private, so companies cannot open it.": "Резюме закрыто, поэтому компании не могут его открыть.",
     "The status was updated.": "Статус обновлён.",
-    "You applied": "Вы откликнулись"
+    "You applied": "Вы откликнулись",
+    "IT and telecom": "IT и телекоммуникации",
+    "Sales": "Продажи",
+    "Marketing and PR": "Маркетинг и PR",
+    "Finance and accounting": "Финансы и бухгалтерия",
+    "Human resources": "HR и управление персоналом",
+    "Design and creative": "Дизайн и креатив",
+    "Production, logistics, construction": "Производство, логистика, строительство",
+    "Healthcare": "Здравоохранение",
+    "Hospitality and services": "Туризм, HoReCa и сервис",
+    "Other fields": "Другие сферы",
+    "Category": "Категория",
+    "No category": "Без категории",
+    "Public CVs are shared in the Telegram group, in the topic of the chosen category. Private and link-only CVs are never shared.": "Публичные резюме публикуются в группе Telegram в теме выбранной категории. Приватные резюме и резюме «только по ссылке» никогда не публикуются.",
+    "New job": "Новая вакансия"
 }

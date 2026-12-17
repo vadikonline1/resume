@@ -32,6 +32,7 @@ x-app-env: &app-env
   # Bot Telegram pentru codurile 2FA (opțional)
   TELEGRAM_BOT_TOKEN: ${TELEGRAM_BOT_TOKEN:-}
   TELEGRAM_BOT_USERNAME: ${TELEGRAM_BOT_USERNAME:-}
+  TELEGRAM_CHAT_ID: ${TELEGRAM_CHAT_ID:-}
   # Import CV (Faza 3A): extractor AI opțional; gol = doar parserul propriu.
   CV_IMPORT_AI_DRIVER: ${CV_IMPORT_AI_DRIVER:-}
   CV_IMPORT_AI_MODEL: ${CV_IMPORT_AI_MODEL:-}
