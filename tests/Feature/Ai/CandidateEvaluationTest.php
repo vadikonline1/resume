@@ -14,7 +14,6 @@ use App\Models\JobApplication;
 use App\Models\JobApplicationEvaluation;
 use App\Models\JobPost;
 use App\Models\Resume;
-use App\Models\ResumePersonal;
 use App\Models\User;
 use Illuminate\Support\Facades\Http;
 
