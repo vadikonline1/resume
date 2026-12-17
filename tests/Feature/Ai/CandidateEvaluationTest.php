@@ -230,12 +230,14 @@ test('the queued job skips quietly when AI is no longer available', function () 
 
 test('a second evaluation replaces the first one', function () {
     aiConsent($this->owner);
-    Http::fake(['api.anthropic.com/*' => Http::response(aiAnthropicAnswer(json_encode([
-        'verdict' => 'mismatch', 'score' => 20, 'reason' => 'Nu are experiența cerută.', 'checks' => [],
-    ])))]);
+    Http::fake(['api.anthropic.com/*' => Http::sequence()
+        ->push(aiAnthropicAnswer(json_encode([
+            'verdict' => 'mismatch', 'score' => 20, 'reason' => 'Nu are experiența cerută.', 'checks' => [],
+        ])))
+        ->push(aiAnthropicAnswer(aiFitAnswer())),
+    ]);
 
     app(CandidateEvaluator::class)->evaluate($this->application, $this->owner);
-    Http::fake(['api.anthropic.com/*' => Http::response(aiAnthropicAnswer(aiFitAnswer()))]);
     app(CandidateEvaluator::class)->evaluate($this->application, $this->owner);
 
     expect(JobApplicationEvaluation::query()->count())->toBe(1)
