@@ -169,7 +169,7 @@ test('a CV sent by email is marked as sent and the email carries signed answer b
     $html = (new ResumeSendMail($send))->render();
     expect($html)->toContain('Acceptă')
         ->and($html)->toContain('Lasă în așteptare')
-        ->and($html)->toContain('Refuză')
+        ->and($html)->toContain('Respinge')
         ->and($html)->toContain('/respond/'.$send->tracking_token.'/accepted')
         ->and($html)->toContain('signature=');
 });
