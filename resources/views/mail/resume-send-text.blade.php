@@ -11,6 +11,11 @@
 {!! __('The CV is also attached to this email as a PDF file.') !!}
 @endif
 
+{!! __('Answer the candidate with one click:') !!}
+@foreach ($responses as $response)
+{!! $response['label'] !!}: {!! $response['url'] !!}
+@endforeach
+
 {!! __('To answer, reply to this email. It goes directly to the person who sent the CV.') !!}
 
 {!! __('Do not want to receive CVs from this platform?') !!} {!! __('Unsubscribe') !!}: {!! $unsubscribeUrl !!}

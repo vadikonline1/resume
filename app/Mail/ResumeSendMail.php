@@ -2,6 +2,7 @@
 
 namespace App\Mail;
 
+use App\Enums\ApplicationStatus;
 use App\Models\ResumeSend;
 use App\Resumes\ResumeRenderer;
 use App\Resumes\ResumeViewModel;
@@ -49,6 +50,7 @@ class ResumeSendMail extends Mailable
                 // Nu „$message”: Laravel pune deja $message (Illuminate\Mail\Message) în view-urile de email.
                 'body' => $this->send->message,
                 'openUrl' => route('resumes.send.track', ['token' => $this->send->tracking_token]),
+                'responses' => $this->responseLinks(),
                 'unsubscribeUrl' => $this->unsubscribeUrl(),
                 'attached' => $this->send->attach_pdf,
             ],
@@ -84,6 +86,27 @@ class ResumeSendMail extends Mailable
         $resume = $this->send->resume;
 
         return app(ResumeRenderer::class)->viewModel($resume, $this->send->locale, privacy: $resume->privacySettings());
+    }
+
+    /**
+     * Butoanele pentru companie: acceptă, lasă în așteptare, refuză. Linkurile sunt semnate și duc la o pagină de confirmare.
+     *
+     * @return array<int, array{label: string, url: string, color: string}>
+     */
+    private function responseLinks(): array
+    {
+        return collect(ApplicationStatus::chosenByCompany())
+            ->map(fn (ApplicationStatus $status) => [
+                'label' => $status->actionLabel(),
+                'url' => URL::signedRoute('resumes.send.respond', ['token' => $this->send->tracking_token, 'decision' => $status->value]),
+                'color' => match ($status) {
+                    ApplicationStatus::Accepted => '#16a34a',
+                    ApplicationStatus::Rejected => '#dc2626',
+                    default => '#52525b',
+                },
+            ])
+            ->values()
+            ->all();
     }
 
     private function unsubscribeUrl(): string

@@ -61,7 +61,7 @@
     </ul>
 </div>
 
-@php($applications = \App\Models\JobApplication::query()->where('user_id', auth()->id())->whereHas('job')->with(['job.company', 'resume:id,title'])->latest()->limit(20)->get())
+@php($applications = \App\Models\JobApplication::query()->where('user_id', auth()->id())->whereHas('job')->with(['job.company', 'resume:id,title', 'events'])->latest()->limit(20)->get())
 <div class="rounded-xl border border-zinc-200 p-5 dark:border-zinc-700" data-test="dashboard-applications">
     <flux:heading>{{ __('Jobs you applied to') }}</flux:heading>
     @if ($applications->isEmpty())
@@ -74,7 +74,14 @@
                         <a href="{{ route('jobs.show', ['locale' => app()->getLocale(), 'job' => $application->job_post_id]) }}" class="font-medium hover:underline">{{ $application->job->text('title', app()->getLocale()) }}</a>
                         <div class="text-zinc-600 dark:text-zinc-400">{{ $application->job->company->name }}@if ($application->resume) · {{ $application->resume->title }}@endif</div>
                     </div>
-                    <span class="whitespace-nowrap text-xs text-zinc-500">{{ __('Applied :date', ['date' => $application->created_at->isoFormat('ll')]) }}</span>
+                    <div class="flex flex-col items-end gap-1">
+                        <flux:badge size="sm" :color="$application->status->color()" data-test="dashboard-application-status">{{ $application->status->label() }}</flux:badge>
+                        <span class="whitespace-nowrap text-xs text-zinc-500">{{ __('Applied :date', ['date' => $application->created_at->isoFormat('ll')]) }}</span>
+                    </div>
+                    <details class="w-full text-sm" data-test="dashboard-application-timeline">
+                        <summary class="cursor-pointer text-zinc-600 dark:text-zinc-400">{{ __('Application timeline') }}</summary>
+                        <div class="mt-2">@include('partials.application-timeline', ['events' => $application->events])</div>
+                    </details>
                 </li>
             @endforeach
         </ul>

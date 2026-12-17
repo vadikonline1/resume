@@ -98,6 +98,7 @@ new class extends Component {
             ->where('resume_id', $this->resumeId)
             ->withCount(['views as opens' => fn ($query) => $query->where('kind', ResumeView::KIND_PAGE)])
             ->withMin(['views as first_opened_at' => fn ($query) => $query->where('kind', ResumeView::KIND_PAGE)], 'viewed_at')
+            ->with('events')
             ->latest('id')
             ->limit(50)
             ->get();
@@ -265,6 +266,7 @@ new class extends Component {
                             <th class="px-3 py-2 text-start font-medium">{{ __('Recipient') }}</th>
                             <th class="px-3 py-2 text-start font-medium">{{ __('Date') }}</th>
                             <th class="px-3 py-2 text-start font-medium">{{ __('Status') }}</th>
+                            <th class="px-3 py-2 text-start font-medium">{{ __('Reply') }}</th>
                             <th class="px-3 py-2 text-start font-medium">{{ __('First opened') }}</th>
                             <th class="px-3 py-2 text-end font-medium">{{ __('Opens') }}</th>
                         </tr>
@@ -272,12 +274,27 @@ new class extends Component {
                     <tbody class="divide-y divide-zinc-200 dark:divide-zinc-700">
                         @foreach ($this->sends as $send)
                             <tr wire:key="send-{{ $send->id }}" data-test="send-row">
-                                <td class="px-3 py-2 break-all">{{ $send->recipient_email }}</td>
+                                <td class="px-3 py-2 break-all">
+                                    {{ $send->recipient_email }}
+                                    <details class="mt-1 text-sm font-normal" data-test="send-timeline-details">
+                                        <summary class="cursor-pointer text-zinc-600 dark:text-zinc-400">{{ __('Application timeline') }}</summary>
+                                        <div class="mt-2">@include('partials.application-timeline', ['events' => $send->events])</div>
+                                    </details>
+                                </td>
                                 <td class="px-3 py-2 whitespace-nowrap">{{ $send->created_at->translatedFormat('d M Y, H:i') }}</td>
                                 <td class="px-3 py-2">
                                     <flux:badge size="sm" :color="$statuses[$send->status][1]">{{ $statuses[$send->status][0] }}</flux:badge>
                                     @if ($send->error && isset($errorTexts[$send->error]))
                                         <div class="mt-1 text-xs text-zinc-500">{{ $errorTexts[$send->error] }}</div>
+                                    @endif
+                                </td>
+                                <td class="px-3 py-2" data-test="send-reply">
+                                    @if ($send->response)
+                                        <flux:badge size="sm" :color="$send->response->color()">{{ $send->response->label() }}</flux:badge>
+                                    @elseif ($send->status === ResumeSend::STATUS_SENT)
+                                        <span class="text-zinc-500">{{ __('Awaiting reply') }}</span>
+                                    @else
+                                        <span class="text-zinc-400">—</span>
                                     @endif
                                 </td>
                                 <td class="px-3 py-2 whitespace-nowrap">
