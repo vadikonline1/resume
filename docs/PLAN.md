@@ -727,3 +727,14 @@ Pluginurile de mai jos se instalează în **Claude Code-ul tău local**, nu fac 
 Plus pluginul **openseo** din categoria open-source/community (din `/plugin` -> Discover).
 
 Recomandat pentru acest proiect (dacă nu le ai deja): pluginul de bune practici Laravel și Laravel Boost (MCP), utile în fazele de implementare.
+
+## Rol recrutor și insigne pe rol (2026-12-17)
+
+- **Rolul `recruiter`** (`UserRole::Recruiter`): îl atribuie doar administratorul din „Utilizatori” (nu apare la înregistrare, ca insigna să nu poată fi revendicată).
+- **Insigne pe rol** (`<x-role-badge>`, `UserRole::badgeLabel/badgeColor/badgeIcon`): Candidat (zinc), Companie (albastru), Recrutor (verde, ecuson), Administrator (roșu). Apar lângă nume pe CV-ul public (proprietarul), pe pagina recrutorului, pe anunțul companiei, în tabelul de utilizatori din admin și în dashboard.
+- **Pagina publică a recrutorului** `/{locale}/recruiters/{slug}`: nume din cont, titlu, descriere, canale de contact (`RecruiterContactChannel`: email, Telegram, WhatsApp, LinkedIn, site, altă platformă). Linkurile se construiesc doar pentru formate sigure (`mailto:`, `https://t.me/`, `https://wa.me/`, `https://`); restul se afișează ca text.
+- **Mesaj direct**: formular cu câmpul capcană `website`, captcha (`config/captcha.php`, grupul `recruiter-message`) și limită „resume-contact”. Mesajul se salvează în `recruiter_messages` și recrutorul primește email (Reply-To = expeditorul). Adresa expeditorului nu apare pe pagina publică.
+- **Zona recrutorului** (`role:recruiter`): `/recruiter/profile` (slug, titlu, descriere, contacte, afișare on/off) și `/recruiter/messages` (inbox: citit, toate citite, ștergere). Meniu „Recruiter” în bara laterală, cu numărul de mesaje necitite.
+- **Tabele**: `recruiter_profiles` (user_id unic, slug unic, contacts JSON, is_active) și `recruiter_messages` (recruiter_id, sender_name, sender_email, body, read_at).
+- **Teste**: `tests/Feature/Recruiters/RecruiterTest.php` (17 teste: rol, admin, canale și validare, acces, editare, pagina publică, mesaje, honeypot, inbox izolat, badge pe CV).
+- **Nu intră în această fază** (fire separate): cronologia aplicărilor (utm_company, accepta/refuza/în așteptare, expirare la 3 luni) și publicarea joburilor/CV-urilor în Telegram cu topicuri.

@@ -15,6 +15,7 @@ use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
@@ -92,6 +93,11 @@ class User extends Authenticatable implements MustVerifyEmail, PasskeyUser
         return $this->role === UserRole::Person;
     }
 
+    public function isRecruiter(): bool
+    {
+        return $this->role === UserRole::Recruiter;
+    }
+
     /**
      * Metodele de autentificare în doi pași active pentru cont.
      *
@@ -165,6 +171,16 @@ class User extends Authenticatable implements MustVerifyEmail, PasskeyUser
     public function belongsToCompany(Company $company): bool
     {
         return $this->companies->contains(fn (Company $c) => $c->is($company));
+    }
+
+    /**
+     * Pagina publică a recrutorului (doar pentru rolul recrutor).
+     *
+     * @return HasOne<RecruiterProfile, $this>
+     */
+    public function recruiterProfile(): HasOne
+    {
+        return $this->hasOne(RecruiterProfile::class);
     }
 
     /**

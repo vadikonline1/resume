@@ -35,6 +35,7 @@
             <h1 class="text-3xl font-semibold tracking-tight" data-test="job-public-title">{{ $title }}</h1>
             <p class="flex flex-wrap items-center gap-x-2 text-zinc-600 dark:text-zinc-400">
                 <span class="font-medium">{{ $job->company->name }}</span>
+                <x-role-badge :role="\App\Enums\UserRole::Company" data-test="company-badge" />
                 @if ($job->company->isVerified())
                     <flux:badge size="sm" color="green" icon="check-badge">{{ __('Verified') }}</flux:badge>
                 @endif

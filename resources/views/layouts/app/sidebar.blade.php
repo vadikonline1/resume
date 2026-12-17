@@ -34,6 +34,21 @@
                     </flux:sidebar.group>
                 @endif
 
+                @if (auth()->user()->isRecruiter())
+                    <flux:sidebar.group :heading="__('Recruiter')" class="grid" data-test="nav-recruiter">
+                        <flux:sidebar.item icon="inbox" :href="route('recruiter.messages')" :current="request()->routeIs('recruiter.messages')" wire:navigate data-test="nav-recruiter-messages">
+                            {{ __('Messages') }}
+                            @php($unreadMessages = \App\Models\RecruiterMessage::query()->where('recruiter_id', auth()->id())->whereNull('read_at')->count())
+                            @if ($unreadMessages)
+                                <flux:badge size="sm" color="emerald" class="ml-auto">{{ $unreadMessages }}</flux:badge>
+                            @endif
+                        </flux:sidebar.item>
+                        <flux:sidebar.item icon="identification" :href="route('recruiter.profile')" :current="request()->routeIs('recruiter.profile')" wire:navigate data-test="nav-recruiter-profile">
+                            {{ __('Recruiter page') }}
+                        </flux:sidebar.item>
+                    </flux:sidebar.group>
+                @endif
+
                 @if (auth()->user()->isCompany())
                     <flux:sidebar.group :heading="__('Company')" class="grid" data-test="nav-company">
                         <flux:sidebar.item icon="building-office-2" :href="route('company.profile')" :current="request()->routeIs('company.profile')" wire:navigate>

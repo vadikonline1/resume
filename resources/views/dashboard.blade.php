@@ -7,9 +7,7 @@
                 <flux:heading size="xl" level="1">{{ __('Welcome, :name!', ['name' => $user->name]) }}</flux:heading>
                 <flux:subheading>{{ __('Your account type: :role', ['role' => $user->role->label()]) }}</flux:subheading>
             </div>
-            <flux:badge :color="match ($user->role) { \App\Enums\UserRole::Admin => 'red', \App\Enums\UserRole::Company => 'blue', default => 'zinc' }" data-test="dashboard-role">
-                {{ $user->role->label() }}
-            </flux:badge>
+            <x-role-badge :role="$user->role" data-test="dashboard-role" />
         </div>
 
         @switch($user->role)
@@ -18,6 +16,9 @@
                 @break
             @case(\App\Enums\UserRole::Company)
                 @include('dashboard.company', ['company' => $user->company()])
+                @break
+            @case(\App\Enums\UserRole::Recruiter)
+                @include('dashboard.recruiter')
                 @break
             @default
                 @include('dashboard.person')

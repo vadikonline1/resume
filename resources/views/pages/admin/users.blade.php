@@ -152,7 +152,7 @@ new #[Title('Users')] class extends Component {
                         <div class="text-xs text-zinc-500">{{ $user->email }}</div>
                     </flux:table.cell>
                     <flux:table.cell>
-                        <flux:badge size="sm" :color="match ($user->role) { UserRole::Admin => 'red', UserRole::Company => 'blue', default => 'zinc' }">{{ $user->role->label() }}</flux:badge>
+                        <x-role-badge :role="$user->role" />
                     </flux:table.cell>
                     <flux:table.cell>
                         @if ($company = $user->company())

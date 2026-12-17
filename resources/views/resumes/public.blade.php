@@ -82,6 +82,15 @@
             </div>
         @endif
 
+        @if ($resume->user)
+            <div class="mx-auto flex max-w-5xl flex-wrap items-center gap-2 px-4 pt-6 sm:px-6" data-test="public-owner">
+                @if ($cv->name !== '')
+                    <span class="text-sm font-semibold text-zinc-700 dark:text-zinc-200">{{ $cv->name }}</span>
+                @endif
+                <x-role-badge :role="$resume->user->role" />
+            </div>
+        @endif
+
         <main class="mx-auto max-w-5xl px-2 py-6 sm:px-6 sm:py-10">
             <article class="overflow-hidden rounded-xl bg-white text-zinc-900 shadow-sm ring-1 ring-zinc-200 dark:ring-zinc-700" data-test="public-resume">
                 {!! $html !!}
