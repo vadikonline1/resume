@@ -86,6 +86,7 @@ class JobApplication extends Model
     {
         return $this->hasMany(ApplicationEvent::class)->orderBy('occurred_at')->orderBy('id');
     }
+
     /**
      * @return BelongsTo<JobPost, $this>
      */
