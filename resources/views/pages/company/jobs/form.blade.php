@@ -158,6 +158,12 @@ new #[Title('Job posting')] class extends Component {
                     <flux:select.option :value="$type->value">{{ $type->label() }}</flux:select.option>
                 @endforeach
             </flux:select>
+            <flux:select wire:model="form.category" :label="__('Category')" data-test="job-category">
+                <flux:select.option value="">{{ __('No category') }}</flux:select.option>
+                @foreach (\App\Enums\PostCategory::cases() as $category)
+                    <flux:select.option :value="$category->value">{{ $category->label() }}</flux:select.option>
+                @endforeach
+            </flux:select>
             <flux:select wire:model="form.currency" :label="__('Salary currency')" data-test="job-currency">
                 <flux:select.option value="">{{ __('Not specified') }}</flux:select.option>
                 @foreach (config('jobs.currencies') as $currency)

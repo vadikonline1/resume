@@ -1,5 +1,6 @@
 <?php
 
+use App\Enums\PostCategory;
 use App\Models\Resume;
 use App\Resumes\ResumeRenderer;
 use Flux\Flux;
@@ -33,6 +34,8 @@ new class extends Component {
     public bool $hide_in_search = true;
 
     public string $previewLocale = '';
+
+    public ?string $category = null;
 
     public function mount(Resume $resume): void
     {
@@ -86,10 +89,14 @@ new class extends Component {
 
         $this->validate([
             'mode' => ['required', Rule::in(Resume::MODES)],
+            'category' => ['nullable', Rule::enum(PostCategory::class)],
             ...array_fill_keys(Resume::PRIVACY_FLAGS, ['boolean']),
         ]);
 
-        $resume->update(['privacy' => array_merge($resume->privacySettings(), $this->settings())]);
+        $resume->update([
+            'privacy' => array_merge($resume->privacySettings(), $this->settings()),
+            'category' => $this->category ?: null,
+        ]);
         unset($this->resume);
         $this->fillFrom($this->resume);
 
@@ -104,6 +111,7 @@ new class extends Component {
     {
         $privacy = $resume->privacySettings();
         $this->mode = (string) $privacy['mode'];
+        $this->category = $resume->category?->value;
 
         foreach (Resume::PRIVACY_FLAGS as $flag) {
             $this->{$flag} = (bool) $privacy[$flag];
@@ -178,6 +186,17 @@ new class extends Component {
                         <flux:switch wire:model.live="{{ $flag }}" :label="$label" :description="$help" align="left" data-test="flag-{{ $flag }}" />
                     @endforeach
                 </div>
+            </div>
+
+            <div class="rounded-xl border border-zinc-200 p-5 dark:border-zinc-700" data-test="telegram-category">
+                <flux:heading size="lg" class="mb-1">{{ __('Telegram') }}</flux:heading>
+                <flux:text class="mb-4">{{ __('Public CVs are shared in the Telegram group, in the topic of the chosen category. Private and link-only CVs are never shared.') }}</flux:text>
+                <flux:select wire:model="category" :label="__('Category')" data-test="resume-category">
+                    <flux:select.option value="">{{ __('No category') }}</flux:select.option>
+                    @foreach (PostCategory::cases() as $option)
+                        <flux:select.option :value="$option->value">{{ $option->label() }}</flux:select.option>
+                    @endforeach
+                </flux:select>
             </div>
 
             <div class="flex flex-wrap items-center gap-3">
