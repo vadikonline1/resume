@@ -3,11 +3,14 @@
 namespace App\Models;
 
 use App\Enums\Locale;
+use App\Enums\PostCategory;
 use App\Enums\ResumeSectionType;
+use App\Observers\ResumeObserver;
 use App\Resumes\ResumeTemplates;
 use Carbon\CarbonImmutable;
 use Database\Factories\ResumeFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Attributes\ObservedBy;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -30,6 +33,7 @@ use Illuminate\Support\Str;
  * @property list<string> $enabled_locales
  * @property string $translation_fallback
  * @property bool $is_published
+ * @property PostCategory|null $category
  * @property CarbonImmutable|null $published_at
  * @property array<string, mixed>|null $privacy
  * @property string|null $photo_path
@@ -41,7 +45,8 @@ use Illuminate\Support\Str;
  * @property-read Collection<int, ResumeSection> $sections
  * @property-read Collection<int, ResumeView> $views
  */
-#[Fillable(['title', 'slug', 'template_key', 'template_color', 'default_locale', 'enabled_locales', 'translation_fallback', 'privacy'])]
+#[ObservedBy([ResumeObserver::class])]
+#[Fillable(['title', 'slug', 'template_key', 'template_color', 'default_locale', 'enabled_locales', 'translation_fallback', 'privacy', 'category'])]
 class Resume extends Model
 {
     /** @use HasFactory<ResumeFactory> */
@@ -98,6 +103,7 @@ class Resume extends Model
         return [
             'enabled_locales' => 'array',
             'privacy' => 'array',
+            'category' => PostCategory::class,
             'is_published' => 'boolean',
             'published_at' => 'datetime',
         ];

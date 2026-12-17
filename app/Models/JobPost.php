@@ -5,9 +5,12 @@ namespace App\Models;
 use App\Enums\EmploymentType;
 use App\Enums\JobRemote;
 use App\Enums\JobStatus;
+use App\Enums\PostCategory;
+use App\Observers\JobPostObserver;
 use Carbon\CarbonImmutable;
 use Database\Factories\JobPostFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Attributes\ObservedBy;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -28,6 +31,7 @@ use Spatie\Translatable\HasTranslations;
  * @property string|null $location
  * @property JobRemote $remote
  * @property EmploymentType|null $employment_type
+ * @property PostCategory|null $category
  * @property int|null $salary_min
  * @property int|null $salary_max
  * @property string|null $currency
@@ -43,7 +47,8 @@ use Spatie\Translatable\HasTranslations;
  * @property-read Company $company
  * @property-read User|null $creator
  */
-#[Fillable(['company_id', 'created_by', 'source', 'external_id', 'title', 'description', 'location', 'remote', 'employment_type', 'salary_min', 'salary_max', 'currency', 'apply_url', 'apply_email', 'status', 'moderation_note', 'published_at', 'expires_at'])]
+#[ObservedBy([JobPostObserver::class])]
+#[Fillable(['company_id', 'created_by', 'source', 'external_id', 'title', 'description', 'location', 'remote', 'employment_type', 'category', 'salary_min', 'salary_max', 'currency', 'apply_url', 'apply_email', 'status', 'moderation_note', 'published_at', 'expires_at'])]
 class JobPost extends Model
 {
     /** @use HasFactory<JobPostFactory> */
@@ -60,6 +65,7 @@ class JobPost extends Model
         return [
             'remote' => JobRemote::class,
             'employment_type' => EmploymentType::class,
+            'category' => PostCategory::class,
             'status' => JobStatus::class,
             'salary_min' => 'integer',
             'salary_max' => 'integer',

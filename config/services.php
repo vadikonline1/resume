@@ -40,6 +40,8 @@ return [
     'telegram' => [
         'bot_token' => env('TELEGRAM_BOT_TOKEN'),
         'bot_username' => env('TELEGRAM_BOT_USERNAME', 'useename_bot'),
+        // Grupul (sau canalul) în care se publică anunțurile și CV-urile publice; de la ID-ul negativ, ex. -1001234567890.
+        'chat_id' => env('TELEGRAM_CHAT_ID'),
     ],
 
 ];

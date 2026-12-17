@@ -1041,5 +1041,19 @@
     "Only candidate accounts can apply with a CV.": "Doar conturile de candidat pot aplica cu un CV.",
     "Log in as a candidate to apply with your CV.": "Autentifică-te ca si candidat ca să aplici cu CV-ul tău.",
     "Menu": "Meniu",
-    "The anti-bot check failed. Please try again.": "Verificarea anti-robot nu a trecut. Încearcă din nou."
+    "The anti-bot check failed. Please try again.": "Verificarea anti-robot nu a trecut. Încearcă din nou.",
+    "IT and telecom": "IT și telecomunicații",
+    "Sales": "Vânzări",
+    "Marketing and PR": "Marketing și PR",
+    "Finance and accounting": "Finanțe și contabilitate",
+    "Human resources": "Resurse umane",
+    "Design and creative": "Design și creație",
+    "Production, logistics, construction": "Producție, logistică, construcții",
+    "Healthcare": "Sănătate",
+    "Hospitality and services": "Turism, HoReCa și servicii",
+    "Other fields": "Alte domenii",
+    "Category": "Categorie",
+    "No category": "Fără categorie",
+    "Public CVs are shared in the Telegram group, in the topic of the chosen category. Private and link-only CVs are never shared.": "CV-urile publice se publică în grupul Telegram, în topicul categoriei alese. CV-urile private sau cele doar prin link nu se publică niciodată.",
+    "New job": "Loc de muncă nou"
 }
