@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Enums\ApplicationStatus;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -23,6 +24,8 @@ use Illuminate\Support\Str;
  * @property string $tracking_token
  * @property string $status queued|sent|failed|suppressed
  * @property string|null $error
+ * @property ApplicationStatus|null $response răspunsul companiei din email (null = încă niciunul)
+ * @property CarbonImmutable|null $responded_at
  * @property CarbonImmutable|null $sent_at
  * @property CarbonImmutable $created_at
  * @property-read Resume|null $resume
@@ -47,6 +50,8 @@ class ResumeSend extends Model
     {
         return [
             'attach_pdf' => 'boolean',
+            'response' => ApplicationStatus::class,
+            'responded_at' => 'datetime',
             'sent_at' => 'datetime',
             'created_at' => 'datetime',
         ];
@@ -111,5 +116,15 @@ class ResumeSend extends Model
     public function views(): HasMany
     {
         return $this->hasMany(ResumeView::class, 'send_id');
+    }
+
+    /**
+     * Cronologia trimiterii (trimis, deschis, răspuns), de la cea mai veche.
+     *
+     * @return HasMany<ApplicationEvent, $this>
+     */
+    public function events(): HasMany
+    {
+        return $this->hasMany(ApplicationEvent::class)->orderBy('occurred_at')->orderBy('id');
     }
 }

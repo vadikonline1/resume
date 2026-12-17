@@ -2,6 +2,7 @@
 
 namespace App\Jobs;
 
+use App\Applications\ApplicationTimeline;
 use App\Mail\ResumeSendMail;
 use App\Models\EmailSuppression;
 use App\Models\ResumeSend;
@@ -48,6 +49,8 @@ class SendResumeEmail implements ShouldQueue
         Mail::to($send->recipient_email)->send(new ResumeSendMail($send));
 
         $send->update(['status' => ResumeSend::STATUS_SENT, 'sent_at' => now(), 'error' => null]);
+
+        app(ApplicationTimeline::class)->sent($send);
     }
 
     public function failed(?Throwable $exception): void

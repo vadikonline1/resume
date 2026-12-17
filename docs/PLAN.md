@@ -727,3 +727,12 @@ Pluginurile de mai jos se instalează în **Claude Code-ul tău local**, nu fac 
 Plus pluginul **openseo** din categoria open-source/community (din `/plugin` -> Discover).
 
 Recomandat pentru acest proiect (dacă nu le ai deja): pluginul de bune practici Laravel și Laravel Boost (MCP), utile în fazele de implementare.
+
+## Cronologia aplicărilor (după Faza 12)
+
+- **Două tipuri de aplicare**: candidatura pe platformă (`job_applications`, status `pending | accepted | rejected`, schimbat de companie din `/company/jobs/{job}/applications`) și CV-ul trimis pe email (`resume_sends.response`: `null` până la răspuns, apoi `pending | accepted | rejected` din emailul companiei, sau `no_response`).
+- **Jurnal** (`application_events`): `applied`, `sent`, `opened`, `response`, `no_response`, scris de `App\Applications\ApplicationTimeline` în momentul pasului. Cronologia apare pe dashboard („Anunțurile la care ai aplicat”) și în istoricul trimiterilor.
+- **Deschideri atribuite**: linkul CV-ului dat companiei are `utm_company` (slug-ul firmei) și `utm_content` (token-ul candidaturii, `job_applications.tracking_token`). La email, `utm_content` rămâne token-ul trimiterii. Deschiderile numărate (fără boți, fără dublări de 30 de minute) se scriu în cronologie.
+- **Emailul companiei** are trei butoane semnate: acceptă, lasă în așteptare, refuză. GET arată o pagină de confirmare; POST salvează răspunsul.
+- **Fără răspuns**: `php artisan applications:expire-no-response` (zilnic, 03:30) trece pe „fără răspuns” trimiterile fără răspuns sau în așteptare după `CV_SEND_NO_RESPONSE_MONTHS` luni (implicit 3). Data din cronologie este ziua expirării. Candidaturile de pe platformă nu au expirare automată.
+- **Teste**: `tests/Feature/Applications/ApplicationTimelineTest.php`.
