@@ -17,6 +17,12 @@
         @if ($attached)
             <p style="margin:0 0 16px;font-size:14px;color:#52525b;">{{ __('The CV is also attached to this email as a PDF file.') }}</p>
         @endif
+        <p style="margin:0 0 8px;font-size:14px;color:#52525b;">{{ __('Answer the candidate with one click:') }}</p>
+        <p style="margin:0 0 16px;">
+            @foreach ($responses as $response)
+                <a href="{{ $response['url'] }}" style="display:inline-block;margin:0 8px 8px 0;padding:10px 16px;border-radius:6px;background:{{ $response['color'] }};color:#ffffff;text-decoration:none;font-size:14px;">{{ $response['label'] }}</a>
+            @endforeach
+        </p>
         <p style="margin:0 0 16px;font-size:14px;color:#52525b;">{{ __('To answer, reply to this email. It goes directly to the person who sent the CV.') }}</p>
         <p style="margin:0;font-size:12px;color:#71717a;">{{ __('Do not want to receive CVs from this platform?') }} <a href="{{ $unsubscribeUrl }}" style="color:#2563eb;">{{ __('Unsubscribe') }}</a></p>
     </div>

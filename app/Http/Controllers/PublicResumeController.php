@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Applications\ApplicationTimeline;
 use App\Http\Requests\ResumeContactRequest;
 use App\Models\Resume;
 use App\Models\ResumeSend;
@@ -30,6 +31,7 @@ class PublicResumeController extends Controller
     public function __construct(
         private readonly ResumeRenderer $renderer,
         private readonly ViewRecorder $views,
+        private readonly ApplicationTimeline $timeline,
     ) {}
 
     public function redirect(Request $request, string $slug): RedirectResponse
@@ -66,7 +68,12 @@ class PublicResumeController extends Controller
         ]);
 
         if (! $canManage) {
-            $this->views->record($request, $resume, ResumeView::KIND_PAGE, $locale, $this->sendIdFor($request, $resume));
+            $sendId = $this->sendIdFor($request, $resume);
+
+            // Cronologia aplicării se scrie doar pentru deschiderile numărate (fără boți și fără dublări).
+            if ($this->views->record($request, $resume, ResumeView::KIND_PAGE, $locale, $sendId) !== null) {
+                $this->timeline->opened($resume, $request, $sendId);
+            }
         }
 
         return $this->privateHeaders($response, $indexable);
