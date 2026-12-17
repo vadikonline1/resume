@@ -49,6 +49,14 @@ Route::get('t/{token}', [ResumeSendController::class, 'track'])->where('token', 
 Route::middleware('signed')->controller(ResumeSendController::class)->group(function () {
     Route::get('unsubscribe/{token}', 'unsubscribeForm')->where('token', '[A-Za-z0-9]{64}')->name('resumes.send.unsubscribe');
     Route::post('unsubscribe/{token}', 'unsubscribe')->where('token', '[A-Za-z0-9]{64}')->name('resumes.send.unsubscribe.confirm');
+
+    // Răspunsul companiei din email (acceptat, refuzat, în așteptare), cu confirmare prin POST.
+    Route::get('respond/{token}/{decision}', 'respondForm')
+        ->where(['token' => '[A-Za-z0-9]{64}', 'decision' => 'accepted|rejected|pending'])
+        ->name('resumes.send.respond');
+    Route::post('respond/{token}/{decision}', 'respond')
+        ->where(['token' => '[A-Za-z0-9]{64}', 'decision' => 'accepted|rejected|pending'])
+        ->name('resumes.send.respond.confirm');
 });
 
 Route::middleware(['auth', 'verified'])->group(function () {
@@ -82,6 +90,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::livewire('jobs', 'pages::company.jobs.index')->name('company.jobs');
         Route::livewire('jobs/create', 'pages::company.jobs.form')->name('company.jobs.create');
         Route::livewire('jobs/{job}/edit', 'pages::company.jobs.form')->name('company.jobs.edit');
+        Route::livewire('jobs/{job}/applications', 'pages::company.jobs.applications')->whereNumber('job')->name('company.jobs.applications');
         Route::livewire('api-tokens', 'pages::company.api-tokens')->name('company.api-tokens');
     });
 

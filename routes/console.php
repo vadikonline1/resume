@@ -31,6 +31,9 @@ Schedule::command('accounts:purge')->dailyAt('03:10');
 // Anunțurile companiilor (docs/PLAN.md §10): după termen, anunțul publicat se închide automat.
 Schedule::command('jobs:expire')->hourly();
 
+// Cronologia aplicărilor (docs/PLAN.md §8): trimiterile fără răspuns după trei luni trec pe „fără răspuns”.
+Schedule::command('applications:expire-no-response')->dailyAt('03:30');
+
 // Jurnalul cererilor API (docs/PLAN.md §4): intrările mai vechi decât API_LOG_RETENTION_DAYS (implicit 30).
 Schedule::command('model:prune', ['--model' => [ApiRequestLog::class]])->daily();
 

@@ -40,6 +40,8 @@ return [
         'max_recipients' => 10,
         'duplicate_hours' => 24,
         'utm_source_mode' => env('CV_UTM_SOURCE_MODE', 'domain'),
+        // După câte luni fără răspuns (sau în așteptare) trimiterea trece pe „fără răspuns”.
+        'no_response_months' => (int) env('CV_SEND_NO_RESPONSE_MONTHS', 3),
     ],
 
     /*

@@ -149,6 +149,7 @@ new #[Title('Job postings')] class extends Component {
                         <flux:button size="sm" variant="ghost" icon="ellipsis-horizontal" :aria-label="__('Actions')" data-test="job-actions" />
                         <flux:menu>
                             <flux:menu.item icon="pencil-square" :href="route('company.jobs.edit', $job)" wire:navigate>{{ __('Edit') }}</flux:menu.item>
+                            <flux:menu.item icon="users" :href="route('company.jobs.applications', $job)" wire:navigate data-test="job-applications">{{ __('Applications') }}</flux:menu.item>
                             @can('publish', $job)
                                 <flux:menu.item icon="paper-airplane" wire:click="publish({{ $job->id }})" data-test="job-publish">
                                     {{ $job->status === JobStatus::Published ? __('Extend') : __('Publish') }}
