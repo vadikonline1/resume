@@ -1,7 +1,12 @@
 <?php
 
+use App\Ai\AiAccessResolver;
+use App\Ai\AiSource;
+use App\Ai\AiUnavailable;
+use App\Ai\CandidatePrompt;
 use App\Applications\ApplicationTimeline;
 use App\Enums\ApplicationStatus;
+use App\Jobs\EvaluateJobApplication;
 use App\Models\ApplicationEvent;
 use App\Models\JobApplication;
 use App\Models\JobPost;
@@ -14,11 +19,28 @@ use Livewire\Component;
 new #[Title('Applications')] class extends Component {
     public JobPost $job;
 
+    /** Criteriile companiei pentru evaluarea AI (docs/PLAN.md §13A), ca text din formular. */
+    public array $criteria = ['min_years' => '', 'languages' => '', 'city' => '', 'schedule' => '', 'notes' => ''];
+
+    /** Pornit după „Evaluează”: pagina se reîmprospătează până se termină evaluările, dar cel mult trei minute. */
+    public bool $evaluating = false;
+
+    public bool $evaluatingForce = false;
+
+    public int $evaluatingUntil = 0;
+
     public function mount(JobPost $job): void
     {
         $this->authorize('view', $job);
 
         $this->job = $job;
+        $this->criteria = [
+            'min_years' => (string) ($job->ai_criteria['min_years'] ?? ''),
+            'languages' => implode(', ', (array) ($job->ai_criteria['languages'] ?? [])),
+            'city' => (string) ($job->ai_criteria['city'] ?? ''),
+            'schedule' => (string) ($job->ai_criteria['schedule'] ?? ''),
+            'notes' => (string) ($job->ai_criteria['notes'] ?? ''),
+        ];
     }
 
     /**
@@ -31,7 +53,7 @@ new #[Title('Applications')] class extends Component {
     {
         return JobApplication::query()
             ->where('job_post_id', $this->job->id)
-            ->with(['user:id,name', 'resume', 'events'])
+            ->with(['user:id,name', 'resume', 'events', 'evaluation'])
             ->withCount(['events as opens_count' => fn ($query) => $query->where('type', ApplicationEvent::TYPE_OPENED)])
             ->latest('id')
             ->get();
@@ -59,6 +81,126 @@ new #[Title('Applications')] class extends Component {
         ]);
     }
 
+    /**
+     * Candidaturile fără evaluare AI încă.
+     */
+    #[Computed]
+    public function pendingCount(): int
+    {
+        return JobApplication::query()->where('job_post_id', $this->job->id)->whereDoesntHave('evaluation')->count();
+    }
+
+    /**
+     * Ce AI folosește utilizatorul acum, sau de ce nu poate evalua.
+     *
+     * @return array{source: ?AiSource, remaining: ?int, error: ?string}
+     */
+    #[Computed]
+    public function aiAccess(): array
+    {
+        try {
+            $access = app(AiAccessResolver::class)->resolve(auth()->user());
+
+            return ['source' => $access->source, 'remaining' => $access->remaining, 'error' => null];
+        } catch (AiUnavailable $e) {
+            return ['source' => null, 'remaining' => null, 'error' => $e->getMessage()];
+        }
+    }
+
+    public function saveCriteria(): void
+    {
+        $this->authorize('update', $this->job);
+
+        // Câmpul gol înseamnă „nespecificat”, nu „0 ani”.
+        if ($this->criteria['min_years'] === '') {
+            $this->criteria['min_years'] = null;
+        }
+
+        $this->validate([
+            'criteria.min_years' => ['nullable', 'integer', 'min:0', 'max:50'],
+            'criteria.languages' => ['nullable', 'string', 'max:200'],
+            'criteria.city' => ['nullable', 'string', 'max:120'],
+            'criteria.schedule' => ['nullable', 'string', 'max:200'],
+            'criteria.notes' => ['nullable', 'string', 'max:1000'],
+        ]);
+
+        $languages = collect(explode(',', (string) $this->criteria['languages']))
+            ->map(fn (string $language) => trim($language))
+            ->filter()
+            ->values()
+            ->all();
+
+        $this->job->update(['ai_criteria' => [
+            'min_years' => $this->criteria['min_years'] === null ? null : (int) $this->criteria['min_years'],
+            'languages' => $languages,
+            'city' => trim((string) $this->criteria['city']),
+            'schedule' => trim((string) $this->criteria['schedule']),
+            'notes' => trim((string) $this->criteria['notes']),
+        ]]);
+
+        Flux::toast(variant: 'success', text: __('The criteria were saved.'));
+    }
+
+    /**
+     * Pune în coadă evaluarea candidaturilor, cu AI-ul celui care cere. Fără $force, doar cele fără evaluare.
+     * Agentul platformei are plafon: se evaluează doar cât mai rămâne în lună.
+     */
+    public function evaluate(bool $force = false): void
+    {
+        $this->authorize('view', $this->job);
+
+        $user = auth()->user();
+
+        try {
+            $access = app(AiAccessResolver::class)->resolve($user);
+        } catch (AiUnavailable $e) {
+            Flux::toast(variant: 'warning', text: $e->getMessage());
+
+            return;
+        }
+
+        $ids = JobApplication::query()
+            ->where('job_post_id', $this->job->id)
+            ->when(! $force, fn ($query) => $query->whereDoesntHave('evaluation'))
+            ->latest('id')
+            ->pluck('id');
+
+        if ($ids->isEmpty()) {
+            Flux::toast(text: __('There is nothing to evaluate.'));
+
+            return;
+        }
+
+        $queue = $access->remaining === null ? $ids : $ids->take($access->remaining);
+
+        foreach ($queue as $id) {
+            EvaluateJobApplication::dispatch($id, $user->id);
+        }
+
+        $this->evaluating = true;
+        $this->evaluatingForce = $force;
+        $this->evaluatingUntil = now()->addMinutes(3)->timestamp;
+        unset($this->applications, $this->pendingCount);
+
+        Flux::toast(variant: 'success', text: trans_choice(':count evaluation is queued.|:count evaluations are queued.', $queue->count(), ['count' => $queue->count()]));
+
+        if ($queue->count() < $ids->count()) {
+            Flux::toast(variant: 'warning', text: __('Only :count evaluations are left this month, so the rest wait until next month.', ['count' => $queue->count()]));
+        }
+    }
+
+    /**
+     * Reîmprospătează lista cât durează evaluările; se oprește când nu mai e nimic de așteptat sau după trei minute.
+     */
+    public function refreshEvaluations(): void
+    {
+        unset($this->applications, $this->pendingCount);
+
+        if (now()->timestamp >= $this->evaluatingUntil || (! $this->evaluatingForce && $this->pendingCount === 0)) {
+            $this->evaluating = false;
+        }
+    }
+
     public function setStatus(int $id, string $status): void
     {
         $chosen = ApplicationStatus::tryFrom($status);
@@ -82,6 +224,46 @@ new #[Title('Applications')] class extends Component {
             <flux:subheading>{{ __('Candidates who applied with their CV on the platform.') }}</flux:subheading>
         </div>
         <flux:button variant="ghost" icon="arrow-left" :href="route('company.jobs')" wire:navigate>{{ __('Job postings') }}</flux:button>
+    </div>
+
+    <div class="flex flex-col gap-4 rounded-xl border border-zinc-200 p-5 dark:border-zinc-700" data-test="ai-panel" @if ($evaluating) wire:poll.5s="refreshEvaluations" @endif>
+        <div class="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+            <div>
+                <flux:heading>{{ __('AI evaluation') }}</flux:heading>
+                <flux:text size="sm">{{ __('AI compares each candidate with your criteria and gives a verdict with a reason. It only recommends; a person decides.') }}</flux:text>
+            </div>
+            <div class="flex flex-wrap gap-2">
+                <flux:button size="sm" variant="primary" icon="sparkles" wire:click="evaluate" :disabled="$this->aiAccess['error'] !== null || $this->pendingCount === 0" data-test="ai-evaluate">{{ __('Evaluate new candidates') }}</flux:button>
+                <flux:button size="sm" variant="ghost" icon="arrow-path" wire:click="evaluate(true)" wire:confirm="{{ __('Evaluate all candidates again? This uses the AI again for each of them.') }}" :disabled="$this->aiAccess['error'] !== null" data-test="ai-reevaluate">{{ __('Evaluate all again') }}</flux:button>
+            </div>
+        </div>
+
+        @if ($this->aiAccess['error'])
+            <flux:callout variant="warning" icon="exclamation-triangle" data-test="ai-error">
+                <flux:callout.text>
+                    {{ $this->aiAccess['error'] }}
+                    <flux:link :href="route('ai.edit')" wire:navigate>{{ __('Open AI settings') }}</flux:link>
+                </flux:callout.text>
+            </flux:callout>
+        @elseif ($this->aiAccess['source'] === AiSource::Platform)
+            <flux:text size="sm" data-test="ai-platform-left">{{ __('Platform AI: :count evaluations left this month.', ['count' => $this->aiAccess['remaining']]) }}</flux:text>
+        @endif
+
+        <details class="text-sm" data-test="ai-criteria-details">
+            <summary class="cursor-pointer text-zinc-600 dark:text-zinc-400">{{ __('Criteria for this posting') }}</summary>
+            <div class="mt-3 grid gap-4 sm:grid-cols-2">
+                <flux:input type="number" min="0" max="50" wire:model="criteria.min_years" :label="__('Minimum years of experience')" data-test="ai-criteria-years" />
+                <flux:input wire:model="criteria.languages" :label="__('Languages, separated by commas')" :placeholder="__('Romanian, English')" data-test="ai-criteria-languages" />
+                <flux:input wire:model="criteria.city" :label="__('City or area')" data-test="ai-criteria-city" />
+                <flux:input wire:model="criteria.schedule" :label="__('Schedule')" :placeholder="__('Full time, Monday to Friday')" data-test="ai-criteria-schedule" />
+                <div class="sm:col-span-2">
+                    <flux:textarea wire:model="criteria.notes" :label="__('Other requirements')" rows="3" data-test="ai-criteria-notes" />
+                </div>
+            </div>
+            <div class="mt-3">
+                <flux:button size="sm" wire:click="saveCriteria" data-test="ai-criteria-save">{{ __('Save the criteria') }}</flux:button>
+            </div>
+        </details>
     </div>
 
     @if ($this->applications->isEmpty())
@@ -122,6 +304,34 @@ new #[Title('Applications')] class extends Component {
 
                     @if (filled($application->message))
                         <blockquote class="border-s-4 border-zinc-200 ps-3 text-sm whitespace-pre-line text-zinc-700 dark:border-zinc-600 dark:text-zinc-300" data-test="application-message">{{ $application->message }}</blockquote>
+                    @endif
+
+                    @php($evaluation = $application->evaluation)
+                    @if ($evaluation)
+                        <div class="flex flex-col gap-2 rounded-lg bg-zinc-50 p-4 dark:bg-zinc-800/50" data-test="application-evaluation">
+                            <div class="flex flex-wrap items-center gap-2">
+                                <flux:badge size="sm" :color="$evaluation->verdict->color()" data-test="application-verdict">{{ $evaluation->verdict->label() }}</flux:badge>
+                                <flux:text size="sm">{{ __('Match :score%', ['score' => $evaluation->score]) }}</flux:text>
+                                @if ($evaluation->criteria_hash !== CandidatePrompt::criteriaHash($job))
+                                    <flux:badge size="sm" color="zinc" data-test="application-evaluation-stale">{{ __('Criteria changed since') }}</flux:badge>
+                                @endif
+                            </div>
+                            <flux:text size="sm">{{ $evaluation->reason }}</flux:text>
+                            @if (! empty($evaluation->checks))
+                                <details class="text-sm" data-test="application-checks">
+                                    <summary class="cursor-pointer text-zinc-600 dark:text-zinc-400">{{ __('Criteria check') }}</summary>
+                                    <ul class="mt-2 space-y-1">
+                                        @foreach ($evaluation->checks as $check)
+                                            @php($statusLabel = match ($check['status']) { 'met' => __('Met'), 'unmet' => __('Not met'), default => __('Unknown') })
+                                            <li><span class="font-medium">{{ $check['criterion'] }}</span> · {{ $statusLabel }}@if ($check['note'] !== '') : {{ $check['note'] }}@endif</li>
+                                        @endforeach
+                                    </ul>
+                                </details>
+                            @endif
+                            <flux:text size="xs">{{ __('AI recommendation from :date. Check the CV before you decide.', ['date' => $evaluation->evaluated_at->isoFormat('ll')]) }}</flux:text>
+                        </div>
+                    @else
+                        <flux:text size="sm" data-test="application-not-evaluated">{{ __('Not evaluated by AI yet.') }}</flux:text>
                     @endif
 
                     <details class="text-sm" data-test="application-timeline-details">

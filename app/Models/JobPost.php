@@ -44,11 +44,12 @@ use Spatie\Translatable\HasTranslations;
  * @property CarbonImmutable|null $created_at
  * @property CarbonImmutable|null $updated_at
  * @property CarbonImmutable|null $deleted_at
+ * @property array<string, mixed>|null $ai_criteria criteriile companiei pentru evaluarea AI
  * @property-read Company $company
  * @property-read User|null $creator
  */
 #[ObservedBy([JobPostObserver::class])]
-#[Fillable(['company_id', 'created_by', 'source', 'external_id', 'title', 'description', 'location', 'remote', 'employment_type', 'category', 'salary_min', 'salary_max', 'currency', 'apply_url', 'apply_email', 'status', 'moderation_note', 'published_at', 'expires_at'])]
+#[Fillable(['company_id', 'created_by', 'source', 'external_id', 'title', 'description', 'location', 'remote', 'employment_type', 'category', 'salary_min', 'salary_max', 'currency', 'apply_url', 'apply_email', 'status', 'moderation_note', 'published_at', 'expires_at', 'ai_criteria'])]
 class JobPost extends Model
 {
     /** @use HasFactory<JobPostFactory> */
@@ -71,6 +72,7 @@ class JobPost extends Model
             'salary_max' => 'integer',
             'published_at' => 'datetime',
             'expires_at' => 'datetime',
+            'ai_criteria' => 'array',
         ];
     }
 

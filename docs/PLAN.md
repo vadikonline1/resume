@@ -747,3 +747,29 @@ Recomandat pentru acest proiect (dacă nu le ai deja): pluginul de bune practici
 - **Emailul companiei** are trei butoane semnate: acceptă, lasă în așteptare, refuză. GET arată o pagină de confirmare; POST salvează răspunsul.
 - **Fără răspuns**: `php artisan applications:expire-no-response` (zilnic, 03:30) trece pe „fără răspuns” trimiterile fără răspuns sau în așteptare după `CV_SEND_NO_RESPONSE_MONTHS` luni (implicit 3). Data din cronologie este ziua expirării. Candidaturile de pe platformă nu au expirare automată.
 - **Teste**: `tests/Feature/Applications/ApplicationTimelineTest.php`.
+
+## 13A. Agent AI per utilizator și evaluarea candidaturilor (2026-12-17)
+
+**Interpretarea cererii** (cererea era ambiguă; s-a pornit pe această lectură): (1) fiecare utilizator își conectează propriul agent AI (Anthropic sau OpenAI, cu cheia lui) sau folosește agentul platformei, contra cost; (2) prima aplicare: AI-ul evaluează candidaturile la un anunț (verdict, motiv, criteriile companiei) în pagina de candidaturi.
+
+**Livrat (Faza 13)**
+- **Setări AI** (`/settings/ai`, meniul Setări → „Agent AI”): alegi agentul platformei (fără cheie, cu limită lunară) sau propria cheie (Anthropic sau OpenAI, model la alegere). Cheia e criptată (`ai_settings.api_key`, cast `encrypted`), nu se mai afișează, iar „Testează conexiunea” face un apel mic, contorizat ca test.
+- **Consimțământ obligatoriu**: fără bifa de consimțământ nu pleacă nimic la furnizor. Se trimit descrierea anunțului, textul CV-ului și mesajul candidatului; datele de contact nu.
+- **Plafon la agentul platformei**: `AI_PLATFORM_MONTHLY_LIMIT` (implicit 50) evaluări per utilizator și lună, numărate în `ai_usages`. Nu există procesator de plată: plafonul este singurul control de cost.
+- **Evaluare candidaturi** (`/company/jobs/{job}/applications`): panou „Evaluare AI” cu criteriile anunțului (ani minimi de experiență, limbi, oraș, program, alte cerințe), butoanele „Evaluează candidații noi” și „Reevaluează tot”. Fiecare candidatură primește verdictul **Potrivit / De verificat / Nepotrivit**, scor 0–100, motiv scurt și verificarea pe criteriu (îndeplinit / neîndeplinit / necunoscut). Dacă criteriile s-au schimbat după evaluare, apare insigna „Criterii schimbate de atunci”.
+- **Minimizarea datelor**: nu se trimit nume, email, telefon, adresă, data nașterii, naționalitate, linkuri sau fotografie. Se trimit titlul profesional, localitatea (oraș și țară), secțiunile CV-ului și mesajul candidatului. Textul CV-ului e tăiat la `AI_MAX_CV_CHARS`.
+- **Recomandare, nu decizie**: AI-ul nu mută, nu respinge și nu angajează. Evaluarea rulează în coadă (`EvaluateJobApplication`), iar pagina se reîmprospătează câteva minute.
+- **Refolosire**: convențiile de apel (Anthropic cu `anthropic-version` și `output_config`, OpenAI cu `response_format`) sunt cele din importul CV (Faza 3A), dar apelul e în `App\Ai\AiClient`. `AiExtractor` nu e mutat încă pe acest client (de făcut în pasul următor, ca să nu atingem importul în același PR).
+- **Securitate**: adresele furnizorilor sunt fixe (`AiProvider::defaultBaseUrl`). Utilizatorul nu poate scrie un URL, ca serverul să nu trimită cheia altundeva (SSRF). Agentul platformei poate avea o adresă de bază doar din `.env` (`AI_PLATFORM_BASE_URL`).
+- **Teste**: `tests/Feature/Ai/` (setări, cheie criptată, test de conexiune, consimțământ, plafon, OpenAI, răspuns invalid, eroare de furnizor, coadă, pagina de candidaturi, acces). Niciun apel real: `Http::preventStrayRequests()` + `Http::fake()`.
+
+**Backlog (pași următori, nelivrați în această fază)**
+- **Căutare AI în baza de CV-uri** („vânzător cu experiență, vorbește rusa”): doar pentru CV-urile publice sau cu consimțământ explicit, cu indexare separată.
+- **Pâlnia de selecție kanban** pe etape (Noi, Contactați, Interviu, Ofertă…), cu etape proprii ale companiei.
+- **Cereri de personal** (managerul cere, HR aprobă, deschidere automată a anunțului).
+- **Interviuri în calendar** (Google Calendar, Outlook) cu invitații automate.
+- **Rapoarte de recrutare** (candidați, angajați, durata până la angajare, surse), cu export PDF.
+- **Onboarding și perioada de probă** (plan de integrare, sarcini, alerte).
+- **Extinderea agentului**: endpoint compatibil OpenAI propriu (cu protecție SSRF), facturare reală, mutarea `AiExtractor` pe `AiClient`.
+- **GDPR**: candidatul să vadă și să șteargă evaluările AI despre el (export și ștergere), iar exportul de date să includă evaluările.
+
