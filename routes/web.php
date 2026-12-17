@@ -7,6 +7,7 @@ use App\Http\Controllers\LegalController;
 use App\Http\Controllers\LocaleController;
 use App\Http\Controllers\PublicJobController;
 use App\Http\Controllers\PublicResumeController;
+use App\Http\Controllers\RecruiterPageController;
 use App\Http\Controllers\ResumePdfController;
 use App\Http\Controllers\ResumePhotoController;
 use App\Http\Controllers\ResumeSendController;
@@ -44,6 +45,12 @@ Route::controller(PublicResumeController::class)->group(function () use ($locale
     Route::post('{locale}/cv/{slug}/contact', 'contact')->where('locale', $locales)->middleware('throttle:resume-contact')->name('resumes.public.contact');
 });
 
+// Pagina publică a recrutorului (insigna „Recrutor”): contacte și mesaj direct către recrutor.
+Route::controller(RecruiterPageController::class)->group(function () use ($locales) {
+    Route::get('{locale}/recruiters/{slug}', 'show')->where('locale', $locales)->name('recruiters.public');
+    Route::post('{locale}/recruiters/{slug}/message', 'message')->where('locale', $locales)->middleware('throttle:recruiter-message')->name('recruiters.message');
+});
+
 // Linkurile din emailurile de trimitere (docs/PLAN.md §8): redirect cu utm_* și dezabonare semnată.
 Route::get('t/{token}', [ResumeSendController::class, 'track'])->where('token', '[A-Za-z0-9]{64}')->name('resumes.send.track');
 Route::middleware('signed')->controller(ResumeSendController::class)->group(function () {
@@ -76,6 +83,12 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::middleware('role:person')->post('jobs/{job}/apply', [JobApplicationController::class, 'store'])
         ->whereNumber('job')
         ->name('jobs.apply');
+
+    // Zona recrutorului: pagina publică și inbox-ul mesajelor primite
+    Route::middleware('role:recruiter')->prefix('recruiter')->group(function () {
+        Route::livewire('profile', 'pages::recruiter.profile')->name('recruiter.profile');
+        Route::livewire('messages', 'pages::recruiter.messages')->name('recruiter.messages');
+    });
 
     // Statisticile CV-urilor (docs/PLAN.md §9)
     Route::livewire('stats', 'pages::stats.index')->middleware('role:person')->name('stats');

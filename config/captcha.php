@@ -46,6 +46,7 @@ return [
         'register.store' => 'default',
         'password.email' => 'default',
         'resumes.public.contact' => 'contact',
+        'recruiters.message' => 'recruiter-message',
     ],
 
 ];
