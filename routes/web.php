@@ -1,6 +1,7 @@
 <?php
 
 use App\Enums\Locale;
+use App\Http\Controllers\ApplicationResumeController;
 use App\Http\Controllers\HomeController;
 use App\Http\Controllers\JobApplicationController;
 use App\Http\Controllers\LegalController;
@@ -79,10 +80,20 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::livewire('{resume}/translate', 'pages::resumes.translate')->name('resumes.translate');
         Route::livewire('{resume}/send', 'pages::resumes.send')->name('resumes.send');
     });
-    // Candidaturile persoanelor la anunțurile companiilor: apar doar în dashboard, la „Anunțurile la care ai aplicat”.
-    Route::middleware('role:person')->post('jobs/{job}/apply', [JobApplicationController::class, 'store'])
-        ->whereNumber('job')
-        ->name('jobs.apply');
+    // Candidaturile persoanei: trimitere, urmărire și retragere (docs/PLAN.md §14A)
+    Route::middleware('role:person')->group(function () {
+        Route::post('jobs/{job}/apply', [JobApplicationController::class, 'store'])
+            ->whereNumber('job')
+            ->middleware('throttle:20,1')
+            ->name('jobs.apply');
+        Route::livewire('applications', 'pages::applications.index')->name('applications.index');
+    });
+
+    // Conversațiile companie–candidat, aceeași pagină pentru ambele părți
+    Route::middleware('role:person,company')->prefix('messages')->group(function () {
+        Route::livewire('/', 'pages::messages.index')->name('messages.index');
+        Route::livewire('{conversation}', 'pages::messages.index')->whereNumber('conversation')->name('messages.show');
+    });
 
     // Zona recrutorului: pagina publică și inbox-ul mesajelor primite
     Route::middleware('role:recruiter')->prefix('recruiter')->group(function () {
@@ -104,6 +115,13 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::livewire('jobs/create', 'pages::company.jobs.form')->name('company.jobs.create');
         Route::livewire('jobs/{job}/edit', 'pages::company.jobs.form')->name('company.jobs.edit');
         Route::livewire('jobs/{job}/applications', 'pages::company.jobs.applications')->whereNumber('job')->name('company.jobs.applications');
+        Route::livewire('candidates', 'pages::company.candidates')->name('company.candidates');
+        // CV-ul primit la o candidatură, chiar dacă e privat pe web
+        Route::controller(ApplicationResumeController::class)->prefix('applications/{application}')->whereNumber('application')->group(function () {
+            Route::get('cv', 'show')->name('company.applications.cv');
+            Route::get('cv/pdf', 'pdf')->middleware('throttle:resume-pdf')->name('company.applications.pdf');
+            Route::get('cv/photo', 'photo')->name('company.applications.photo');
+        });
         Route::livewire('api-tokens', 'pages::company.api-tokens')->name('company.api-tokens');
     });
 

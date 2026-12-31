@@ -19,10 +19,17 @@
     <div class="flex flex-col gap-6">
         <div>
             <flux:heading size="xl" level="1">{{ __('Job postings') }}</flux:heading>
-            <flux:subheading>{{ __('Open positions from companies on the platform. Filter by location, work mode or employment type.') }}</flux:subheading>
+            <flux:subheading>{{ __('Open positions from companies on the platform. Search by keywords or filter by category, location and work mode.') }}</flux:subheading>
         </div>
 
-        <form method="GET" action="{{ route('jobs.index', ['locale' => $currentLocale]) }}" class="grid gap-4 rounded-xl border border-zinc-200 bg-white p-4 sm:grid-cols-[1fr_1fr_1fr_auto] sm:items-end dark:border-zinc-700 dark:bg-zinc-800" data-test="jobs-filters">
+        <form method="GET" action="{{ route('jobs.index', ['locale' => $currentLocale]) }}" class="grid gap-4 rounded-xl border border-zinc-200 bg-white p-4 sm:grid-cols-2 lg:grid-cols-3 lg:items-end dark:border-zinc-700 dark:bg-zinc-800" data-test="jobs-filters">
+            <flux:input type="search" name="q" maxlength="100" icon="magnifying-glass" :value="$filters['q'] ?? ''" :label="__('Keywords')" :placeholder="__('Job title, skill or company')" data-test="jobs-filter-q" />
+            <flux:select name="category" :label="__('Category')" data-test="jobs-filter-category">
+                <flux:select.option value="">{{ __('Any category') }}</flux:select.option>
+                @foreach (\App\Enums\PostCategory::cases() as $option)
+                    <flux:select.option :value="$option->value" :selected="($filters['category'] ?? '') === $option->value">{{ $option->label() }}</flux:select.option>
+                @endforeach
+            </flux:select>
             <flux:input name="location" :value="$filters['location'] ?? ''" :label="__('Location')" :placeholder="__('Any location')" data-test="jobs-filter-location" />
             <flux:select name="remote" :label="__('Work mode')" data-test="jobs-filter-remote">
                 <flux:select.option value="">{{ __('Any work mode') }}</flux:select.option>
@@ -58,12 +65,12 @@
                                 <h2 class="text-lg font-semibold">
                                     <a href="{{ route('jobs.show', ['locale' => $currentLocale, 'job' => $job->id]) }}" class="hover:underline">{{ $job->text('title', $currentLocale) }}</a>
                                 </h2>
-                                <p class="mt-1 flex flex-wrap items-center gap-x-2 text-sm text-zinc-600 dark:text-zinc-400">
+                                <div class="mt-1 flex flex-wrap items-center gap-x-2 text-sm text-zinc-600 dark:text-zinc-400">
                                     <span>{{ $job->company->name }}</span>
                                     @if ($job->company->isVerified())
                                         <flux:badge size="sm" color="green" icon="check-badge">{{ __('Verified') }}</flux:badge>
                                     @endif
-                                </p>
+                                </div>
                             </div>
                             <p class="whitespace-nowrap text-xs text-zinc-500">{{ __('Published :date', ['date' => $job->published_at?->diffForHumans()]) }}</p>
                         </div>
@@ -72,6 +79,9 @@
                                 <flux:badge size="sm" icon="map-pin">{{ $job->location }}</flux:badge>
                             @endif
                             <flux:badge size="sm">{{ $job->remote->label() }}</flux:badge>
+                            @if ($job->category)
+                                <flux:badge size="sm">{{ $job->category->label() }}</flux:badge>
+                            @endif
                             @if ($job->employment_type)
                                 <flux:badge size="sm">{{ $job->employment_type->label() }}</flux:badge>
                             @endif

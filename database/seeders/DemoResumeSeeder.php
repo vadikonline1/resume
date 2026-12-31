@@ -2,6 +2,7 @@
 
 namespace Database\Seeders;
 
+use App\Enums\PostCategory;
 use App\Enums\ResumeSectionType;
 use App\Models\Resume;
 use App\Models\ResumeItem;
@@ -21,6 +22,8 @@ class DemoResumeSeeder extends Seeder
             'title' => 'CV Developer',
             'default_locale' => 'ro',
             'enabled_locales' => ['ro', 'en', 'ru'],
+            'category' => PostCategory::IT,
+            'visible_to_companies' => true,
         ]);
 
         $resume->personal()->create([

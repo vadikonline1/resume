@@ -11,6 +11,7 @@ use Carbon\CarbonImmutable;
 use Database\Factories\ResumeFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\ObservedBy;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -33,6 +34,7 @@ use Illuminate\Support\Str;
  * @property list<string> $enabled_locales
  * @property string $translation_fallback
  * @property bool $is_published
+ * @property bool $visible_to_companies persoana acceptă ca firmele verificate să găsească CV-ul
  * @property PostCategory|null $category
  * @property CarbonImmutable|null $published_at
  * @property array<string, mixed>|null $privacy
@@ -46,7 +48,7 @@ use Illuminate\Support\Str;
  * @property-read Collection<int, ResumeView> $views
  */
 #[ObservedBy([ResumeObserver::class])]
-#[Fillable(['title', 'slug', 'template_key', 'template_color', 'default_locale', 'enabled_locales', 'translation_fallback', 'privacy', 'category'])]
+#[Fillable(['title', 'slug', 'template_key', 'template_color', 'default_locale', 'enabled_locales', 'translation_fallback', 'privacy', 'category', 'visible_to_companies'])]
 class Resume extends Model
 {
     /** @use HasFactory<ResumeFactory> */
@@ -64,7 +66,7 @@ class Resume extends Model
     public const TRANSLATION_FALLBACKS = ['default', 'hide'];
 
     /** @var array<string, mixed> */
-    protected $attributes = ['translation_fallback' => 'default'];
+    protected $attributes = ['translation_fallback' => 'default', 'visible_to_companies' => false];
 
     protected static function booted(): void
     {
@@ -105,6 +107,7 @@ class Resume extends Model
             'privacy' => 'array',
             'category' => PostCategory::class,
             'is_published' => 'boolean',
+            'visible_to_companies' => 'boolean',
             'published_at' => 'datetime',
         ];
     }
@@ -168,6 +171,30 @@ class Resume extends Model
     public function isVisibleToVisitors(): bool
     {
         return $this->mode() !== 'private' && ! $this->user->isSuspended();
+    }
+
+    /**
+     * CV-urile din căutarea companiilor: cu acordul persoanei, publicate și cu contul activ (docs/PLAN.md §14A).
+     *
+     * @param  Builder<Resume>  $query
+     * @return Builder<Resume>
+     */
+    public function scopeFindableByCompanies(Builder $query): Builder
+    {
+        return $query->where('visible_to_companies', true)
+            ->where('is_published', true)
+            ->whereHas('user', fn (Builder $user) => $user->whereNull('suspended_at'));
+    }
+
+    /**
+     * Confidențialitatea CV-ului trimis la o candidatură: compania vede datele de contact și numele întreg
+     * (formularul spune asta înainte de trimitere); adresa și data nașterii rămân după setările persoanei.
+     *
+     * @return array<string, mixed>
+     */
+    public function applicationPrivacy(): array
+    {
+        return array_merge($this->privacySettings(), ['show_email' => true, 'show_phone' => true, 'show_last_name' => true, 'show_photo' => true]);
     }
 
     /**
@@ -291,6 +318,7 @@ class Resume extends Model
         return DB::transaction(function () use ($title): self {
             $copy = $this->replicate(['slug', 'is_published', 'published_at', 'photo_path']);
             $copy->title = $title;
+            $copy->visible_to_companies = false;
             $copy->slug = static::uniqueSlug($this->user->name);
             $copy->privacy = array_merge($this->privacySettings(), ['mode' => 'private']);
             $copy->save();

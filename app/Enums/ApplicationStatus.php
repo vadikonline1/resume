@@ -10,14 +10,19 @@ enum ApplicationStatus: string
 {
     case Pending = 'pending';
 
+    case Interview = 'interview';
+
     case Accepted = 'accepted';
 
     case Rejected = 'rejected';
 
     case NoResponse = 'no_response';
 
+    /** Retrasă de candidat (doar pe platformă). */
+    case Withdrawn = 'withdrawn';
+
     /**
-     * Statusurile pe care le poate alege compania (fără „fără răspuns”, care e automat).
+     * Răspunsurile din emailul companiei (fără „fără răspuns”, care e automat).
      *
      * @return list<self>
      */
@@ -26,13 +31,25 @@ enum ApplicationStatus: string
         return [self::Pending, self::Accepted, self::Rejected];
     }
 
+    /**
+     * Etapele unei candidaturi pe platformă, alese de companie.
+     *
+     * @return list<self>
+     */
+    public static function platformStages(): array
+    {
+        return [self::Pending, self::Interview, self::Accepted, self::Rejected];
+    }
+
     public function label(): string
     {
         return match ($this) {
             self::Pending => __('Pending'),
+            self::Interview => __('Interview'),
             self::Accepted => __('Accepted'),
             self::Rejected => __('Rejected'),
             self::NoResponse => __('No reply'),
+            self::Withdrawn => __('Withdrawn'),
         };
     }
 
@@ -43,7 +60,7 @@ enum ApplicationStatus: string
             self::Pending => __('Keep pending'),
             self::Accepted => __('Accept'),
             self::Rejected => __('Reject'),
-            self::NoResponse => $this->label(),
+            self::Interview, self::NoResponse, self::Withdrawn => $this->label(),
         };
     }
 
@@ -51,9 +68,10 @@ enum ApplicationStatus: string
     {
         return match ($this) {
             self::Pending => 'amber',
+            self::Interview => 'blue',
             self::Accepted => 'green',
             self::Rejected => 'red',
-            self::NoResponse => 'zinc',
+            self::NoResponse, self::Withdrawn => 'zinc',
         };
     }
 }

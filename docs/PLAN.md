@@ -4,7 +4,7 @@
 > Fiecare fază are: scop, ce livrăm, și un **prompt gata de copiat** pentru Claude Code.
 > Ultima actualizare: 2026-12-14 (Fazele 1–4 livrate; 5 șabloane CV + export PDF cu chirilice).
 
-**Stare faze:** ✅ Faza 1 · ✅ Faza 2 · ✅ Faza 3 · ✅ Faza 3A · ✅ Faza 4 · ✅ Faza 5 · ⏳ Fazele 6–12
+**Stare faze:** ✅ Faza 1 · ✅ Faza 2 · ✅ Faza 3 · ✅ Faza 3A · ✅ Faza 4 · ✅ Faza 5 · ✅ Fazele 6–13 · ✅ §14A Contact companie–candidat (2026-12-31)
 
 ---
 
@@ -702,8 +702,8 @@ permis cu bife, competențe adăugate rapid, limbi ca în Europass, social media
 
 1. ~~Un utilizator poate avea mai multe CV-uri?~~ Implementat în Faza 3: da, mai multe (implicit max 10, `CV_MAX_PER_USER`).
 2. `utm_source` în link: **domeniul** companiei (recomandat), token, sau emailul complet?
-3. Candidații pot **aplica** direct la anunțurile companiilor cu CV-ul din platformă? (Propus pentru după Faza 10.)
-4. Companiile pot **căuta** în CV-urile publice? (Afectează GDPR și setarea `hide_in_search`.)
+3. ~~Candidații pot aplica direct cu CV-ul din platformă?~~ Da, implementat (candidaturi, §14A).
+4. ~~Companiile pot căuta în CV-uri?~~ Da, doar companiile verificate și doar CV-urile cu acord explicit (`resumes.visible_to_companies`, §14A).
 5. Licența: MIT sau AGPL-3.0 (obligă pe cei care o rulează ca serviciu să publice modificările)?
 6. Numele proiectului și domeniul.
 7. ~~Extractor AI la import?~~ Decis: da, cu fallback automat pe parserul PDF propriu. Rămâne de ales furnizorul implicit în exemplele din `.env` (Anthropic, OpenAI sau Ollama local).
@@ -773,3 +773,14 @@ Recomandat pentru acest proiect (dacă nu le ai deja): pluginul de bune practici
 - **Extinderea agentului**: endpoint compatibil OpenAI propriu (cu protecție SSRF), facturare reală, mutarea `AiExtractor` pe `AiClient`.
 - **GDPR**: candidatul să vadă și să șteargă evaluările AI despre el (export și ștergere), iar exportul de date să includă evaluările.
 
+## 14A. Contact companie–candidat și urmărirea candidaturilor (2026-12-31)
+
+- **CV-ul primit la candidatură** (`/company/applications/{id}/cv`, PDF și fotografie): compania îl deschide chiar dacă CV-ul e privat pe web, fiindcă persoana i l-a trimis. Se văd numele complet, emailul și telefonul (formularul de aplicare spune asta); adresa și data nașterii rămân după setările persoanei (`Resume::applicationPrivacy`). Accesul se închide la retragere, la ștergerea anunțului și la suspendarea contului. Deschiderea intră în cronologie, cu sursa pusă de server.
+- **Etape**: `pending`, `interview`, `accepted`, `rejected` (alese de companie, `ApplicationStatus::platformStages`) și `withdrawn` (candidatul). Răspunsurile din emailul companiei rămân cele trei vechi. După retragere se poate aplica din nou, cu istoricul păstrat.
+- **Candidaturile mele** (`/applications`): candidaturi și CV-uri trimise pe email, filtru pe status, cronologie, retragere. Anunțurile închise sau șterse rămân în istoric.
+- **Conversații** (`conversations`, `conversation_messages`, `App\Messaging\Messenger`): una singură per companie și candidat, văzută de toți membrii companiei. Compania poate începe doar cu cine a candidat la ea sau, dacă e verificată, cu cine a acceptat să fie găsit. Candidatul răspunde și poate bloca. Emailurile nu apar în conversație.
+- **Căutare de candidați** (`/company/candidates`): doar companii verificate; doar CV-uri publicate, cu `visible_to_companies` (implicit fals, pagina de confidențialitate) și cont activ. Cardul arată doar ce vede un vizitator.
+- **Căutare text** (`App\Support\TextSearch`): la fel pe PostgreSQL, MySQL și SQLite, fără diferență de litere mari sau diacritice. Folosită la anunțuri (cuvinte cheie, locație) și la candidați.
+- **Notificări pe email** (în coadă): candidatură nouă (proprietarii și autorul anunțului), status schimbat, mesaj nou.
+- **Export GDPR**: include candidaturile, cronologia, evaluarea AI și conversațiile.
+- **Teste**: `tests/Feature/Applications/ApplicationResumeTest.php`, `tests/Feature/Messaging/MessagingTest.php`, `tests/Feature/Company/CandidateSearchTest.php`.

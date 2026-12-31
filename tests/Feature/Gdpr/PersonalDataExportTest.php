@@ -1,5 +1,10 @@
 <?php
 
+use App\Gdpr\PersonalDataExport;
+use App\Models\Conversation;
+use App\Models\JobApplication;
+use App\Models\JobPost;
+use App\Models\Resume;
 use App\Models\User;
 use Database\Seeders\DemoResumeSeeder;
 use Illuminate\Support\Facades\Storage;
@@ -97,4 +102,20 @@ test('the privacy settings page links the export, the deletion and the legal pag
         ->assertOk()
         ->assertSee(route('data-export.download'), false)
         ->assertSee(route('profile.edit'), false);
+});
+
+test('the export has the applications with their timeline and the conversations', function () {
+    $user = User::factory()->create();
+    $resume = Resume::factory()->initialized()->create(['user_id' => $user->id]);
+    $job = JobPost::factory()->create();
+    JobApplication::query()->create(['job_post_id' => $job->id, 'user_id' => $user->id, 'resume_id' => $resume->id, 'message' => 'Salut']);
+    $conversation = Conversation::query()->create(['company_id' => $job->company_id, 'user_id' => $user->id]);
+    $conversation->messages()->create(['from_company' => true, 'body' => 'Bun venit']);
+    $job->delete();
+
+    $data = (new PersonalDataExport)->data($user);
+
+    expect($data['job_applications'][0])->message->toBe('Salut')->status->toBe('pending')
+        ->and($data['job_applications'][0]['timeline'][0]['type'])->toBe('applied')
+        ->and($data['conversations'][0]['messages'][0]['body'])->toBe('Bun venit');
 });

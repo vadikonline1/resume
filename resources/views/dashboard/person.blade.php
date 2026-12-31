@@ -61,9 +61,16 @@
     </ul>
 </div>
 
-@php($applications = \App\Models\JobApplication::query()->where('user_id', auth()->id())->whereHas('job')->with(['job.company', 'resume:id,title', 'events'])->latest()->limit(20)->get())
+@php($applications = \App\Models\JobApplication::query()->where('user_id', auth()->id())->with(['job' => fn ($query) => $query->withTrashed()->with('company'), 'resume:id,title', 'events'])->latest('id')->limit(5)->get())
 <div class="rounded-xl border border-zinc-200 p-5 dark:border-zinc-700" data-test="dashboard-applications">
-    <flux:heading>{{ __('Jobs you applied to') }}</flux:heading>
+    <div class="flex flex-wrap items-center justify-between gap-2">
+        <flux:heading>{{ __('Jobs you applied to') }}</flux:heading>
+        @if ($applications->isEmpty())
+            <flux:button size="sm" icon="magnifying-glass" :href="route('jobs.index', app()->getLocale())" data-test="dashboard-find-jobs">{{ __('Find jobs') }}</flux:button>
+        @else
+            <flux:button size="sm" variant="ghost" icon-trailing="arrow-right" :href="route('applications.index')" wire:navigate data-test="dashboard-all-applications">{{ __('My applications') }}</flux:button>
+        @endif
+    </div>
     @if ($applications->isEmpty())
         <flux:text class="mt-2" data-test="dashboard-applications-empty">{{ __('You have not applied to any job posting yet.') }}</flux:text>
     @else
@@ -71,7 +78,11 @@
             @foreach ($applications as $application)
                 <li class="flex flex-wrap items-center justify-between gap-2 py-3" wire:key="application-{{ $application->id }}" data-test="dashboard-application">
                     <div class="min-w-0">
-                        <a href="{{ route('jobs.show', ['locale' => app()->getLocale(), 'job' => $application->job_post_id]) }}" class="font-medium hover:underline">{{ $application->job->text('title', app()->getLocale()) }}</a>
+                        @if ($application->job->isListed() && ! $application->job->trashed())
+                            <a href="{{ route('jobs.show', ['locale' => app()->getLocale(), 'job' => $application->job_post_id]) }}" class="font-medium hover:underline">{{ $application->job->text('title', app()->getLocale()) }}</a>
+                        @else
+                            <span class="font-medium">{{ $application->job->text('title', app()->getLocale()) }}</span>
+                        @endif
                         <div class="text-zinc-600 dark:text-zinc-400">{{ $application->job->company->name }}@if ($application->resume) · {{ $application->resume->title }}@endif</div>
                     </div>
                     <div class="flex flex-col items-end gap-1">

@@ -5,6 +5,7 @@ namespace App\Models;
 use App\Enums\ApplicationStatus;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -22,11 +23,13 @@ use Illuminate\Support\Str;
  * @property string $tracking_token token în linkul CV-ului dat companiei (utm_content)
  * @property ApplicationStatus $status
  * @property CarbonImmutable|null $status_changed_at
- * @property CarbonImmutable|null $created_at
+ * @property CarbonImmutable|null $seen_at când a văzut-o compania prima dată (null = nouă)
+ * @property CarbonImmutable $created_at
  * @property-read JobPost $job
  * @property-read Resume|null $resume
+ * @property-read User|null $user null dacă și-a dezactivat contul
  */
-#[Fillable(['job_post_id', 'user_id', 'resume_id', 'message', 'tracking_token', 'status', 'status_changed_at'])]
+#[Fillable(['job_post_id', 'user_id', 'resume_id', 'message', 'tracking_token', 'status', 'status_changed_at', 'seen_at'])]
 class JobApplication extends Model
 {
     protected static function booted(): void
@@ -40,7 +43,7 @@ class JobApplication extends Model
                 'user_id' => $application->user_id,
                 'job_application_id' => $application->id,
                 'type' => ApplicationEvent::TYPE_APPLIED,
-                'occurred_at' => $application->created_at ?? now(),
+                'occurred_at' => $application->created_at,
             ]);
         });
     }
@@ -75,7 +78,24 @@ class JobApplication extends Model
         return [
             'status' => ApplicationStatus::class,
             'status_changed_at' => 'datetime',
+            'seen_at' => 'datetime',
         ];
+    }
+
+    public function isWithdrawn(): bool
+    {
+        return $this->status === ApplicationStatus::Withdrawn;
+    }
+
+    /**
+     * Candidaturile pe care le vede compania: neretrase și cu contul candidatului activ.
+     *
+     * @param  Builder<JobApplication>  $query
+     * @return Builder<JobApplication>
+     */
+    public function scopeActive(Builder $query): Builder
+    {
+        return $query->where($query->qualifyColumn('status'), '!=', ApplicationStatus::Withdrawn->value)->whereHas('user');
     }
 
     /**

@@ -45,6 +45,7 @@ new #[Title('Job postings')] class extends Component {
         return JobPost::query()
             ->where('company_id', $this->company?->id)
             ->with('creator')
+            ->withCount(['applications' => fn ($query) => $query->active(), 'applications as new_applications_count' => fn ($query) => $query->active()->whereNull('seen_at')])
             ->when($this->status !== '', fn ($query) => $query->where('status', $this->status))
             ->latest('updated_at')
             ->paginate(15);
@@ -144,6 +145,13 @@ new #[Title('Job postings')] class extends Component {
                             </flux:callout>
                         @endif
                     </div>
+
+                    <flux:button size="sm" icon="users" :href="route('company.jobs.applications', $job)" wire:navigate data-test="job-applications-button">
+                        {{ __('Applications') }}: {{ $job->applications_count }}
+                        @if ($job->new_applications_count)
+                            <flux:badge size="sm" color="emerald" data-test="job-new-applications">{{ trans_choice(':count new|:count new', $job->new_applications_count) }}</flux:badge>
+                        @endif
+                    </flux:button>
 
                     <flux:dropdown align="end">
                         <flux:button size="sm" variant="ghost" icon="ellipsis-horizontal" :aria-label="__('Actions')" data-test="job-actions" />

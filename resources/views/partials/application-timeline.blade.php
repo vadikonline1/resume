@@ -1,10 +1,11 @@
-{{-- Cronologia unei aplicări (docs/PLAN.md §8, §10). $events: ApplicationEvent-uri, de la cea mai veche. --}}
+{{-- Cronologia unei aplicări (docs/PLAN.md §8, §10). $events: ApplicationEvent-uri, de la cea mai veche. $forCompany: textele din perspectiva companiei. --}}
 <ol class="flex flex-col gap-3 border-s border-zinc-200 ps-4 text-sm dark:border-zinc-700" data-test="application-timeline">
     @forelse ($events as $event)
         @php($text = match ($event->type) {
-            \App\Models\ApplicationEvent::TYPE_APPLIED => __('You applied'),
+            \App\Models\ApplicationEvent::TYPE_APPLIED => ($forCompany ?? false) ? __('The candidate applied') : __('You applied'),
             \App\Models\ApplicationEvent::TYPE_SENT => __('CV sent by email'),
             \App\Models\ApplicationEvent::TYPE_OPENED => $event->actor ? __('CV opened by :actor', ['actor' => $event->actor]) : __('CV opened'),
+            \App\Models\ApplicationEvent::TYPE_WITHDRAWN => ($forCompany ?? false) ? __('The candidate withdrew the application') : __('You withdrew the application'),
             \App\Models\ApplicationEvent::TYPE_NO_RESPONSE => __('No reply after :months months', ['months' => config('resumes.send.no_response_months')]),
             default => __('Status set to :status', ['status' => $event->status?->label() ?? '—']),
         })

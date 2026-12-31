@@ -151,13 +151,13 @@ test('another company cannot open the applications of this posting', function ()
         ->assertForbidden();
 });
 
-test('the company applications page shows the CV link with utm_company and utm_content', function () {
-    applyToJob($this->job, $this->resume, $this->candidate);
+test('the company applications page links to the CV received with the application', function () {
+    $application = applyToJob($this->job, $this->resume, $this->candidate);
 
     Livewire::actingAs($this->owner)
         ->test('pages::company.jobs.applications', ['job' => $this->job])
-        ->assertSee('utm_company=acme-labs', false)
-        ->assertSee('utm_content=', false);
+        ->assertSee(route('company.applications.cv', $application), false)
+        ->assertSee(route('company.applications.pdf', $application), false);
 });
 
 test('a CV sent by email is marked as sent and the email carries signed answer buttons', function () {

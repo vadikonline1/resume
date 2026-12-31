@@ -104,6 +104,8 @@
                             ['icon' => 'link', 'title' => __('Your own public link'), 'text' => __('Publish the CV on a personal link, keep it link-only or fully private.')],
                             ['icon' => 'eye-slash', 'title' => __('You control privacy'), 'text' => __('Hide your email, phone, address or birth date. Hidden data never reaches the page.')],
                             ['icon' => 'envelope', 'title' => __('Send it by email'), 'text' => __('Send the CV to companies from the platform and see who opened it and how many times.')],
+                            ['icon' => 'briefcase', 'title' => __('Apply to jobs'), 'text' => __('Send your CV to a posting in one step and follow it: opened, interview, accepted or rejected.')],
+                            ['icon' => 'chat-bubble-left-right', 'title' => __('Companies write to you'), 'text' => __('Let verified companies find your CV and answer them on the platform, without showing your email.')],
                             ['icon' => 'chart-bar', 'title' => __('Statistics'), 'text' => __('Views by day, by source and by language, without third-party tracking cookies.')],
                         ];
                     @endphp
@@ -187,7 +189,7 @@
                     <div class="max-w-2xl">
                         <h2 class="text-2xl font-semibold tracking-tight text-zinc-900 dark:text-white">{{ __('For companies') }}</h2>
                         <p class="mt-2 text-zinc-600 dark:text-zinc-400">
-                            {{ __('Publish job openings from the interface or straight from your own systems through the API, in three languages.') }}
+                            {{ __('Publish job openings in three languages, receive applications with the full CV, search candidates who want to be found and write to them directly. You can also publish through the API.') }}
                         </p>
                     </div>
                     @guest
@@ -203,7 +205,7 @@
 
         <footer class="border-t border-zinc-200 py-8 text-sm text-zinc-500 dark:border-zinc-800 dark:text-zinc-400">
             <div class="mx-auto flex max-w-6xl flex-col gap-2 px-6 sm:flex-row sm:items-center sm:justify-between">
-                <p>© {{ now()->year }} {{ config('app.name', 'Laravel') }} · {{ __('Open-source project under the MIT license') }}</p>
+                <p>© {{ now()->year }} {{ config('app.name') }} · {{ __('Open-source project under the MIT license') }}</p>
                 <nav class="flex flex-wrap gap-4">
                     <a href="{{ route('legal.privacy', ['locale' => app()->getLocale()]) }}" class="hover:text-zinc-900 dark:hover:text-white">{{ __('Privacy policy') }}</a>
                     <a href="{{ route('legal.terms', ['locale' => app()->getLocale()]) }}" class="hover:text-zinc-900 dark:hover:text-white">{{ __('Terms of use') }}</a>

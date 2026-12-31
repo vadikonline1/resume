@@ -23,10 +23,17 @@
                     </flux:sidebar.item>
                 </flux:sidebar.group>
 
+                @php($unreadConversations = auth()->user()->isPerson() || auth()->user()->isCompany() ? \App\Models\Conversation::unreadCountFor(auth()->user()) : 0)
                 @if (auth()->user()->isPerson())
                     <flux:sidebar.group :heading="__('CV')" class="grid" data-test="nav-resumes">
                         <flux:sidebar.item icon="document-text" :href="route('resumes.index')" :current="request()->routeIs('resumes.*')" wire:navigate>
                             {{ __('My CVs') }}
+                        </flux:sidebar.item>
+                        <flux:sidebar.item icon="clipboard-document-list" :href="route('applications.index')" :current="request()->routeIs('applications.*')" wire:navigate data-test="nav-applications">
+                            {{ __('My applications') }}
+                        </flux:sidebar.item>
+                        <flux:sidebar.item icon="chat-bubble-left-right" :href="route('messages.index')" :current="request()->routeIs('messages.*')" :badge="$unreadConversations ?: null" badge:color="emerald" wire:navigate data-test="nav-messages">
+                            {{ __('Messages') }}
                         </flux:sidebar.item>
                         <flux:sidebar.item icon="chart-bar" :href="route('stats')" :current="request()->routeIs('stats')" wire:navigate data-test="nav-stats">
                             {{ __('Statistics') }}
@@ -57,8 +64,14 @@
                         <flux:sidebar.item icon="users" :href="route('company.members')" :current="request()->routeIs('company.members')" wire:navigate>
                             {{ __('Members') }}
                         </flux:sidebar.item>
-                        <flux:sidebar.item icon="briefcase" :href="route('company.jobs')" :current="request()->routeIs('company.jobs*')" wire:navigate data-test="nav-company-jobs">
-                            {{ __('Job postings') }}
+                        <flux:sidebar.item icon="briefcase" :href="route('company.jobs')" :current="request()->routeIs('company.jobs*', 'company.applications.*')" wire:navigate data-test="nav-company-jobs">
+                            {{ __('Our postings') }}
+                        </flux:sidebar.item>
+                        <flux:sidebar.item icon="magnifying-glass" :href="route('company.candidates')" :current="request()->routeIs('company.candidates')" wire:navigate data-test="nav-company-candidates">
+                            {{ __('Find candidates') }}
+                        </flux:sidebar.item>
+                        <flux:sidebar.item icon="chat-bubble-left-right" :href="route('messages.index')" :current="request()->routeIs('messages.*')" :badge="$unreadConversations ?: null" badge:color="emerald" wire:navigate data-test="nav-messages">
+                            {{ __('Messages') }}
                         </flux:sidebar.item>
                         <flux:sidebar.item icon="key" :href="route('company.api-tokens')" :current="request()->routeIs('company.api-tokens')" wire:navigate data-test="nav-company-api">
                             {{ __('API') }}
@@ -92,15 +105,17 @@
 
             <flux:spacer />
 
-            <flux:sidebar.nav>
-                <flux:sidebar.item icon="folder-git-2" href="https://github.com/vadikonline1/resume" target="_blank">
-                    {{ __('Repository') }}
-                </flux:sidebar.item>
+            @can('admin')
+                <flux:sidebar.nav>
+                    <flux:sidebar.item icon="folder-git-2" href="https://github.com/vadikonline1/resume" target="_blank">
+                        {{ __('Repository') }}
+                    </flux:sidebar.item>
 
-                <flux:sidebar.item icon="book-open-text" href="https://github.com/vadikonline1/resume#readme" target="_blank">
-                    {{ __('Documentation') }}
-                </flux:sidebar.item>
-            </flux:sidebar.nav>
+                    <flux:sidebar.item icon="book-open-text" href="https://github.com/vadikonline1/resume#readme" target="_blank">
+                        {{ __('Documentation') }}
+                    </flux:sidebar.item>
+                </flux:sidebar.nav>
+            @endcan
 
             <div class="hidden px-1 lg:block">
                 <x-locale-switcher position="top" align="start" />

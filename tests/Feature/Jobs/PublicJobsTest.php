@@ -103,3 +103,15 @@ test('unknown or unpublished job ids return 404 under every locale', function ()
     $this->get('/ro/jobs/999999')->assertNotFound();
     $this->get('/ru/jobs/999999')->assertNotFound();
 });
+
+test('the list is searched by keywords and category, without case or diacritics', function () {
+    $company = Company::factory()->create(['name' => 'Brutăria Veche']);
+    JobPost::factory()->for($company)->create(['title' => ['ro' => 'Brutar'], 'description' => ['ro' => 'Facem pâine.'], 'category' => 'hospitality', 'location' => 'Chișinău']);
+    JobPost::factory()->create(['title' => ['ro' => 'Șofer'], 'description' => ['ro' => 'Livrări.'], 'category' => 'operations', 'location' => 'Bălți']);
+
+    foreach (['q=BRUTAR', 'q=paine', 'q=brutaria', 'category=hospitality', 'location=chisinau'] as $query) {
+        $this->get('/ro/jobs?'.$query)->assertOk()->assertSee('Brutar')->assertDontSee('Șofer');
+    }
+
+    $this->get('/ro/jobs?category=nope')->assertSessionHasErrors('category');
+});

@@ -37,6 +37,8 @@ new class extends Component {
 
     public ?string $category = null;
 
+    public bool $visible_to_companies = false;
+
     public function mount(Resume $resume): void
     {
         $this->authorize('update', $resume);
@@ -90,12 +92,14 @@ new class extends Component {
         $this->validate([
             'mode' => ['required', Rule::in(Resume::MODES)],
             'category' => ['nullable', Rule::enum(PostCategory::class)],
+            'visible_to_companies' => ['boolean'],
             ...array_fill_keys(Resume::PRIVACY_FLAGS, ['boolean']),
         ]);
 
         $resume->update([
             'privacy' => array_merge($resume->privacySettings(), $this->settings()),
             'category' => $this->category ?: null,
+            'visible_to_companies' => $this->visible_to_companies,
         ]);
         unset($this->resume);
         $this->fillFrom($this->resume);
@@ -112,6 +116,7 @@ new class extends Component {
         $privacy = $resume->privacySettings();
         $this->mode = (string) $privacy['mode'];
         $this->category = $resume->category?->value;
+        $this->visible_to_companies = $resume->visible_to_companies;
 
         foreach (Resume::PRIVACY_FLAGS as $flag) {
             $this->{$flag} = (bool) $privacy[$flag];
@@ -122,7 +127,9 @@ new class extends Component {
 @php
     $resume = $this->resume;
     $saved = $resume->privacySettings();
-    $dirty = $saved != array_merge($saved, $this->settings());
+    $dirty = $saved != array_merge($saved, $this->settings())
+        || $visible_to_companies !== $resume->visible_to_companies
+        || ($category ?: null) !== $resume->category?->value;
     $renderer = app(ResumeRenderer::class);
     $cv = $renderer->viewModel($resume, $previewLocale, privacy: $this->settings());
     $photoUrl = $resume->photo_path ? route('resumes.photo', ['resume' => $resume, 'v' => substr(md5($resume->photo_path), 0, 8)]) : null;
@@ -188,10 +195,20 @@ new class extends Component {
                 </div>
             </div>
 
+            <div class="rounded-xl border border-zinc-200 p-5 dark:border-zinc-700" data-test="companies-visibility">
+                <flux:heading size="lg" class="mb-4">{{ __('Get found by companies') }}</flux:heading>
+                <flux:switch wire:model.live="visible_to_companies" :label="__('Companies can find my CV')" :description="__('Verified companies can find this CV in their candidate search and write to you on the platform. They see only what visitors see.')" align="left" data-test="visible-to-companies" />
+                @if ($visible_to_companies && $mode === 'private')
+                    <flux:callout variant="warning" icon="lock-closed" class="mt-4" data-test="visible-needs-publish">
+                        <flux:callout.text>{{ __('The CV is private, so companies will not find it. Choose “Public” or “Link only” above.') }}</flux:callout.text>
+                    </flux:callout>
+                @endif
+            </div>
+
             <div class="rounded-xl border border-zinc-200 p-5 dark:border-zinc-700" data-test="telegram-category">
-                <flux:heading size="lg" class="mb-1">{{ __('Telegram') }}</flux:heading>
-                <flux:text class="mb-4">{{ __('Public CVs are shared in the Telegram group, in the topic of the chosen category. Private and link-only CVs are never shared.') }}</flux:text>
-                <flux:select wire:model="category" :label="__('Category')" data-test="resume-category">
+                <flux:heading size="lg" class="mb-1">{{ __('Category') }}</flux:heading>
+                <flux:text class="mb-4">{{ __('Companies filter candidates by category. Public CVs are also shared in the Telegram group, in the topic of the category; private and link-only CVs are never shared there.') }}</flux:text>
+                <flux:select wire:model.live="category" :label="__('Category')" data-test="resume-category">
                     <flux:select.option value="">{{ __('No category') }}</flux:select.option>
                     @foreach (PostCategory::cases() as $option)
                         <flux:select.option :value="$option->value">{{ $option->label() }}</flux:select.option>

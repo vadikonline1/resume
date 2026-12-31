@@ -141,7 +141,7 @@
         </main>
 
         <footer class="py-8 text-center text-xs text-zinc-500 dark:text-zinc-400">
-            <a href="{{ route('home') }}" class="hover:text-zinc-900 dark:hover:text-white">{{ __('CV created with :app', ['app' => config('app.name', 'Laravel')]) }}</a>
+            <a href="{{ route('home') }}" class="hover:text-zinc-900 dark:hover:text-white">{{ __('CV created with :app', ['app' => config('app.name')]) }}</a>
         </footer>
 
         @fluxScripts
