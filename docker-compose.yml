@@ -5,7 +5,7 @@
 # (Docker Compose îl citește automat pentru interpolare), ex. APP_PORT=8000.
 
 x-app-env: &app-env
-  APP_NAME: ${APP_NAME:-Laravel}
+  APP_NAME: ${APP_NAME:-Resume}
   APP_ENV: ${DOCKER_APP_ENV:-production}
   APP_DEBUG: ${DOCKER_APP_DEBUG:-false}
   APP_KEY: ${APP_KEY:-}

@@ -127,6 +127,14 @@ class User extends Authenticatable implements MustVerifyEmail, PasskeyUser
         return $this->twoFactorMethods() !== [];
     }
 
+    /**
+     * Limba în care îi scriem utilizatorului (emailuri), sau limba implicită a platformei.
+     */
+    public function preferredLanguage(): string
+    {
+        return $this->locale ?: (string) config('app.default_locale');
+    }
+
     public function isSuspended(): bool
     {
         return $this->suspended_at !== null;

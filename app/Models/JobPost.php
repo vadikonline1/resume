@@ -7,6 +7,7 @@ use App\Enums\JobRemote;
 use App\Enums\JobStatus;
 use App\Enums\PostCategory;
 use App\Observers\JobPostObserver;
+use App\Support\TextSearch;
 use Carbon\CarbonImmutable;
 use Database\Factories\JobPostFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
@@ -15,6 +16,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use Spatie\Translatable\HasTranslations;
 
@@ -93,6 +95,14 @@ class JobPost extends Model
     }
 
     /**
+     * @return HasMany<JobApplication, $this>
+     */
+    public function applications(): HasMany
+    {
+        return $this->hasMany(JobApplication::class);
+    }
+
+    /**
      * Anunțurile vizibile public: publicate și nescadente.
      *
      * @param  Builder<JobPost>  $query
@@ -118,20 +128,25 @@ class JobPost extends Model
     }
 
     /**
-     * Filtrele din lista publică: locație (conține), mod de lucru, tip de angajare.
+     * Filtrele din lista publică: cuvinte cheie (titlu, descriere, companie), locație, domeniu, mod de lucru, tip de angajare.
      *
      * @param  Builder<JobPost>  $query
-     * @param  array{location?: string|null, remote?: string|null, employment_type?: string|null}  $filters
+     * @param  array{q?: string|null, category?: string|null, location?: string|null, remote?: string|null, employment_type?: string|null}  $filters
      * @return Builder<JobPost>
      */
     public function scopeFilter(Builder $query, array $filters): Builder
     {
+        $keywords = $filters['q'] ?? null;
+        $category = $filters['category'] ?? null;
         $location = $filters['location'] ?? null;
         $remote = $filters['remote'] ?? null;
         $employmentType = $filters['employment_type'] ?? null;
 
         return $query
-            ->when(filled($location), fn (Builder $q) => $q->where('location', 'like', '%'.trim((string) $location).'%'))
+            ->when(filled($keywords), fn (Builder $q) => $q->where(fn (Builder $q) => TextSearch::apply($q, ['title', 'description'], (string) $keywords)
+                ->orWhereHas('company', fn (Builder $q) => TextSearch::apply($q, ['name'], (string) $keywords))))
+            ->when(filled($category), fn (Builder $q) => $q->where('category', $category))
+            ->when(filled($location), fn (Builder $q) => TextSearch::apply($q, ['location'], (string) $location))
             ->when(filled($remote), fn (Builder $q) => $q->where('remote', $remote))
             ->when(filled($employmentType), fn (Builder $q) => $q->where('employment_type', $employmentType));
     }

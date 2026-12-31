@@ -33,13 +33,13 @@
 
         <header class="flex flex-col gap-3">
             <h1 class="text-3xl font-semibold tracking-tight" data-test="job-public-title">{{ $title }}</h1>
-            <p class="flex flex-wrap items-center gap-x-2 text-zinc-600 dark:text-zinc-400">
+            <div class="flex flex-wrap items-center gap-x-2 text-zinc-600 dark:text-zinc-400">
                 <span class="font-medium">{{ $job->company->name }}</span>
                 <x-role-badge :role="\App\Enums\UserRole::Company" data-test="company-badge" />
                 @if ($job->company->isVerified())
                     <flux:badge size="sm" color="green" icon="check-badge">{{ __('Verified') }}</flux:badge>
                 @endif
-            </p>
+            </div>
             <div class="flex flex-wrap gap-2 text-sm">
                 @if ($job->location)
                     <flux:badge icon="map-pin">{{ $job->location }}</flux:badge>
@@ -68,7 +68,8 @@
 
         @if (session('status') === 'job-applied')
             <flux:callout variant="success" icon="check-circle" data-test="job-applied-flash">
-                <flux:callout.text>{{ __('Your application was sent. You can follow it in your dashboard.') }}</flux:callout.text>
+                <flux:callout.text>{{ __('Your application was sent.') }}
+                    <flux:link :href="route('applications.index')" data-test="job-follow-application">{{ __('Follow it in My applications') }}</flux:link></flux:callout.text>
             </flux:callout>
         @elseif (session('status') === 'job-already-applied')
             <flux:callout icon="information-circle" data-test="job-already-applied-flash">
@@ -76,30 +77,17 @@
             </flux:callout>
         @endif
 
-        <section class="rounded-xl border border-zinc-200 bg-white p-5 dark:border-zinc-700 dark:bg-zinc-800" aria-labelledby="how-to-apply">
-            <h2 id="how-to-apply" class="text-lg font-semibold">{{ __('How to apply') }}</h2>
-            <div class="mt-3 flex flex-wrap items-center gap-3">
-                @if ($job->apply_url)
-                    <flux:button variant="primary" icon="arrow-top-right-on-square" :href="$job->apply_url" target="_blank" rel="nofollow noopener noreferrer" data-test="job-apply-link">{{ __('Apply on the company website') }}</flux:button>
-                @endif
-                @if ($job->apply_email)
-                    <flux:button :variant="$job->apply_url ? 'ghost' : 'primary'" icon="envelope" :href="'mailto:'.$job->apply_email" data-test="job-apply-email">{{ __('Apply by email') }}</flux:button>
-                @endif
-                @unless ($job->apply_url || $job->apply_email)
-                    <flux:text>{{ __('The company did not add a way to apply.') }}</flux:text>
-                @endunless
-            </div>
-        </section>
-
         <section class="rounded-xl border border-zinc-200 bg-white p-5 dark:border-zinc-700 dark:bg-zinc-800" aria-labelledby="apply-with-cv" data-test="job-cv-apply">
             <h2 id="apply-with-cv" class="text-lg font-semibold">{{ __('Apply with your CV') }}</h2>
 
             @auth
                 @if (auth()->user()->isPerson())
-                    @if ($application)
-                        <p class="mt-3 text-sm text-zinc-700 dark:text-zinc-300" data-test="job-application-sent">
+                    @if ($application && ! $application->isWithdrawn())
+                        <div class="mt-3 flex flex-wrap items-center gap-2 text-sm text-zinc-700 dark:text-zinc-300" data-test="job-application-sent">
                             {{ __('You applied on :date with the CV “:cv”.', ['date' => $application->created_at->isoFormat('ll'), 'cv' => $application->resume?->title ?? '—']) }}
-                        </p>
+                            <flux:badge size="sm" :color="$application->status->color()">{{ $application->status->label() }}</flux:badge>
+                        </div>
+                        <flux:button size="sm" class="mt-3" icon="clipboard-document-list" :href="route('applications.index')">{{ __('My applications') }}</flux:button>
                     @elseif ($resumes->isEmpty())
                         <p class="mt-3 text-sm text-zinc-600 dark:text-zinc-400">
                             {{ __('Create a CV first, then come back to apply.') }}
@@ -114,6 +102,7 @@
                                 @endforeach
                             </flux:select>
                             <flux:textarea name="message" :label="__('Message (optional)')" rows="4" maxlength="2000" data-test="job-apply-message" />
+                            <flux:text size="sm" data-test="job-apply-consent">{{ __('By applying you send this CV to :company, even if it is private on the web. The company sees your full name, email and phone. You can withdraw the application at any time.', ['company' => $job->company->name]) }}</flux:text>
                             <div>
                                 <flux:button type="submit" variant="primary" icon="paper-airplane" data-test="job-apply-submit">{{ __('Apply') }}</flux:button>
                             </div>
@@ -129,5 +118,19 @@
                 </p>
             @endauth
         </section>
+
+        @if ($job->apply_url || $job->apply_email)
+            <section class="rounded-xl border border-zinc-200 bg-white p-5 dark:border-zinc-700 dark:bg-zinc-800" aria-labelledby="how-to-apply">
+                <h2 id="how-to-apply" class="text-lg font-semibold">{{ __('Other ways to apply') }}</h2>
+                <div class="mt-3 flex flex-wrap items-center gap-3">
+                    @if ($job->apply_url)
+                        <flux:button icon="arrow-top-right-on-square" :href="$job->apply_url" target="_blank" rel="nofollow noopener noreferrer" data-test="job-apply-link">{{ __('Apply on the company website') }}</flux:button>
+                    @endif
+                    @if ($job->apply_email)
+                        <flux:button icon="envelope" :href="'mailto:'.$job->apply_email" data-test="job-apply-email">{{ __('Apply by email') }}</flux:button>
+                    @endif
+                </div>
+            </section>
+        @endif
     </article>
 @endsection

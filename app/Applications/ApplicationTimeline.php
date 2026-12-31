@@ -7,6 +7,7 @@ use App\Models\ApplicationEvent;
 use App\Models\JobApplication;
 use App\Models\Resume;
 use App\Models\ResumeSend;
+use App\Notifications\JobApplicationStatusChanged;
 use Carbon\CarbonInterface;
 use Illuminate\Http\Request;
 
@@ -94,6 +95,11 @@ class ApplicationTimeline
     /** Compania a schimbat statusul unei candidaturi de pe platformă. */
     public function platformStatusChanged(JobApplication $application, ApplicationStatus $status, ?string $actor): void
     {
+        // Același status ales din nou nu e un pas nou și nu mai anunță candidatul.
+        if ($application->status === $status) {
+            return;
+        }
+
         $application->forceFill(['status' => $status, 'status_changed_at' => now()])->save();
 
         $this->log(ApplicationEvent::TYPE_RESPONSE, [
@@ -101,6 +107,37 @@ class ApplicationTimeline
             'job_application_id' => $application->id,
             'status' => $status,
             'actor' => $actor,
+        ]);
+
+        $application->user?->notify((new JobApplicationStatusChanged($application, $status))->locale($application->user->preferredLanguage()));
+    }
+
+    /** Candidatul și-a retras candidatura: compania nu mai vede candidatura și nici CV-ul. */
+    public function withdrawn(JobApplication $application): void
+    {
+        $application->forceFill(['status' => ApplicationStatus::Withdrawn, 'status_changed_at' => now()])->save();
+        $application->evaluation()->delete();
+
+        $this->log(ApplicationEvent::TYPE_WITHDRAWN, [
+            'user_id' => $application->user_id,
+            'job_application_id' => $application->id,
+        ]);
+    }
+
+    /** Candidatul aplică din nou după retragere: candidatura reîncepe, cu istoricul păstrat. */
+    public function reapplied(JobApplication $application, int $resumeId, ?string $message): void
+    {
+        $application->forceFill([
+            'resume_id' => $resumeId,
+            'message' => $message,
+            'status' => ApplicationStatus::Pending,
+            'status_changed_at' => null,
+            'seen_at' => null,
+        ])->save();
+
+        $this->log(ApplicationEvent::TYPE_APPLIED, [
+            'user_id' => $application->user_id,
+            'job_application_id' => $application->id,
         ]);
     }
 

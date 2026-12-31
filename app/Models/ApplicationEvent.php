@@ -15,7 +15,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property int $user_id
  * @property int|null $job_application_id
  * @property int|null $resume_send_id
- * @property string $type applied|sent|opened|response|no_response
+ * @property string $type applied|sent|opened|response|no_response|withdrawn
  * @property ApplicationStatus|null $status
  * @property string|null $actor compania (sau domeniul destinatarului) care a făcut pasul
  * @property CarbonImmutable $occurred_at
@@ -32,6 +32,8 @@ class ApplicationEvent extends Model
     public const TYPE_RESPONSE = 'response';
 
     public const TYPE_NO_RESPONSE = 'no_response';
+
+    public const TYPE_WITHDRAWN = 'withdrawn';
 
     public $timestamps = false;
 

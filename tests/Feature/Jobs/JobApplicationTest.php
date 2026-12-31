@@ -15,7 +15,7 @@ test('a guest sees a login prompt on the posting, not an apply form, and cannot 
     $this->withHeader('Accept-Language', '')
         ->get(route('jobs.show', ['locale' => 'ro', 'job' => $this->job->id]))
         ->assertOk()
-        ->assertSee('Autentifică-te ca si candidat ca să aplici cu CV-ul tău.')
+        ->assertSee('Autentifică-te cu un cont de candidat ca să aplici cu CV-ul tău.')
         ->assertDontSee('job-apply-form', false);
 
     $this->post(route('jobs.apply', $this->job->id), ['resume_id' => 1])->assertRedirect(route('login'));

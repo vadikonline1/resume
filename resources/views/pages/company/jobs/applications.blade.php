@@ -7,13 +7,17 @@ use App\Ai\CandidatePrompt;
 use App\Applications\ApplicationTimeline;
 use App\Enums\ApplicationStatus;
 use App\Jobs\EvaluateJobApplication;
+use App\Messaging\MessageRefused;
+use App\Messaging\Messenger;
 use App\Models\ApplicationEvent;
 use App\Models\JobApplication;
 use App\Models\JobPost;
 use Flux\Flux;
 use Illuminate\Database\Eloquent\Collection;
 use Livewire\Attributes\Computed;
+use Livewire\Attributes\Locked;
 use Livewire\Attributes\Title;
+use Livewire\Attributes\Url;
 use Livewire\Component;
 
 new #[Title('Applications')] class extends Component {
@@ -26,6 +30,18 @@ new #[Title('Applications')] class extends Component {
     public bool $evaluating = false;
 
     public bool $evaluatingForce = false;
+
+    /** @var list<int> candidaturile nevăzute până la deschiderea paginii */
+    #[Locked]
+    public array $newIds = [];
+
+    #[Url(except: '')]
+    public string $status = '';
+
+    #[Locked]
+    public ?int $contactId = null;
+
+    public string $contactBody = '';
 
     public int $evaluatingUntil = 0;
 
@@ -41,6 +57,48 @@ new #[Title('Applications')] class extends Component {
             'schedule' => (string) ($job->ai_criteria['schedule'] ?? ''),
             'notes' => (string) ($job->ai_criteria['notes'] ?? ''),
         ];
+
+        // Reținem ce era nou înainte să marcăm lista ca văzută, ca insigna „Nou” să rămână pe această afișare.
+        $fresh = JobApplication::query()->active()->where('job_post_id', $job->id)->whereNull('seen_at');
+        $this->newIds = $fresh->pluck('id')->all();
+        if (auth()->user()->isCompany()) {
+            $fresh->update(['seen_at' => now()]);
+        }
+    }
+
+    public function openContact(int $id): void
+    {
+        $this->contactId = $this->findApplication($id)->id;
+        $this->reset('contactBody');
+        $this->resetErrorBag();
+        Flux::modal('contact-candidate')->show();
+    }
+
+    public function sendMessage(Messenger $messenger): void
+    {
+        $application = $this->findApplication((int) $this->contactId);
+        $this->validate(['contactBody' => ['required', 'string', 'max:'.config('messaging.max_length')]], [], ['contactBody' => __('Message')]);
+
+        try {
+            $message = $messenger->toCandidate(auth()->user(), $this->job->company, $application->user, $this->contactBody, $application);
+        } catch (MessageRefused $e) {
+            $this->addError('contactBody', $e->getMessage());
+
+            return;
+        }
+
+        $this->redirectRoute('messages.show', $message->conversation_id, navigate: true);
+    }
+
+    /**
+     * Candidatura activă de la acest anunț, doar dacă utilizatorul o poate gestiona.
+     */
+    private function findApplication(int $id): JobApplication
+    {
+        $application = JobApplication::query()->active()->where('job_post_id', $this->job->id)->findOrFail($id);
+        $this->authorize('manage', $application);
+
+        return $application;
     }
 
     /**
@@ -53,32 +111,12 @@ new #[Title('Applications')] class extends Component {
     {
         return JobApplication::query()
             ->where('job_post_id', $this->job->id)
-            ->with(['user:id,name', 'resume', 'events', 'evaluation'])
+            ->active()
+            ->with(['user', 'resume', 'events', 'evaluation'])
             ->withCount(['events as opens_count' => fn ($query) => $query->where('type', ApplicationEvent::TYPE_OPENED)])
+            ->when(ApplicationStatus::tryFrom($this->status), fn ($query, $status) => $query->where('status', $status->value))
             ->latest('id')
             ->get();
-    }
-
-    /**
-     * Linkul CV-ului dat companiei: utm_company identifică firma, utm_content candidatura (docs/PLAN.md §8, §10).
-     * Null dacă CV-ul e privat, fiindcă atunci companiile nu îl pot deschide.
-     */
-    public function cvUrl(JobApplication $application): ?string
-    {
-        $resume = $application->resume;
-        if ($resume === null || $resume->mode() === 'private') {
-            return null;
-        }
-
-        return route('resumes.public', [
-            'locale' => $resume->default_locale,
-            'slug' => $resume->slug,
-            'utm_source' => 'platform',
-            'utm_medium' => 'job',
-            'utm_campaign' => 'job-'.$this->job->id,
-            'utm_company' => $this->job->company->slug,
-            'utm_content' => $application->tracking_token,
-        ]);
     }
 
     /**
@@ -87,7 +125,7 @@ new #[Title('Applications')] class extends Component {
     #[Computed]
     public function pendingCount(): int
     {
-        return JobApplication::query()->where('job_post_id', $this->job->id)->whereDoesntHave('evaluation')->count();
+        return JobApplication::query()->active()->where('job_post_id', $this->job->id)->whereDoesntHave('evaluation')->count();
     }
 
     /**
@@ -160,6 +198,7 @@ new #[Title('Applications')] class extends Component {
         }
 
         $ids = JobApplication::query()
+            ->active()
             ->where('job_post_id', $this->job->id)
             ->when(! $force, fn ($query) => $query->whereDoesntHave('evaluation'))
             ->latest('id')
@@ -204,11 +243,11 @@ new #[Title('Applications')] class extends Component {
     public function setStatus(int $id, string $status): void
     {
         $chosen = ApplicationStatus::tryFrom($status);
-        if ($chosen === null || ! in_array($chosen, ApplicationStatus::chosenByCompany(), true)) {
+        if ($chosen === null || ! in_array($chosen, ApplicationStatus::platformStages(), true)) {
             return;
         }
 
-        $application = JobApplication::query()->where('job_post_id', $this->job->id)->findOrFail($id);
+        $application = $this->findApplication($id);
 
         app(ApplicationTimeline::class)->platformStatusChanged($application, $chosen, $this->job->company->name);
         unset($this->applications);
@@ -266,10 +305,17 @@ new #[Title('Applications')] class extends Component {
         </details>
     </div>
 
+    <flux:select wire:model.live="status" size="sm" class="sm:max-w-56" :label="__('Status')" data-test="applications-filter">
+        <flux:select.option value="">{{ __('Any status') }}</flux:select.option>
+        @foreach (ApplicationStatus::platformStages() as $option)
+            <flux:select.option :value="$option->value">{{ $option->label() }}</flux:select.option>
+        @endforeach
+    </flux:select>
+
     @if ($this->applications->isEmpty())
         <div class="flex flex-col items-center gap-3 rounded-xl border border-dashed border-zinc-300 p-10 text-center dark:border-zinc-600" data-test="applications-empty">
             <flux:icon.users class="size-10 text-zinc-400" />
-            <flux:text>{{ __('No applications for this posting yet.') }}</flux:text>
+            <flux:text>{{ $status === '' ? __('No applications for this posting yet.') : __('No applications with this status.') }}</flux:text>
         </div>
     @else
         <div class="flex flex-col gap-3" data-test="applications-list">
@@ -277,29 +323,35 @@ new #[Title('Applications')] class extends Component {
                 <div class="flex flex-col gap-3 rounded-xl border border-zinc-200 p-5 dark:border-zinc-700" wire:key="application-{{ $application->id }}" data-test="application-card">
                     <div class="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
                         <div class="min-w-0">
-                            <flux:heading class="truncate">{{ $application->user->name }}</flux:heading>
-                            <flux:text size="sm">{{ __('Applied :date', ['date' => $application->created_at->isoFormat('ll')]) }}</flux:text>
-                            @if ($application->resume)
-                                <flux:text size="sm" class="mt-1">
-                                    {{ $application->resume->title }}
-                                    @if ($url = $this->cvUrl($application))
-                                        · <flux:link href="{{ $url }}" target="_blank" data-test="application-cv-link">{{ __('Open the CV') }}</flux:link>
-                                    @endif
-                                </flux:text>
-                                @if (! $this->cvUrl($application))
-                                    <flux:text size="sm" class="text-amber-700 dark:text-amber-400" data-test="application-cv-private">{{ __('The CV is private, so companies cannot open it.') }}</flux:text>
+                            <div class="flex flex-wrap items-center gap-2">
+                                <flux:heading class="truncate">{{ $application->user->name }}</flux:heading>
+                                <flux:badge size="sm" :color="$application->status->color()" data-test="application-status-badge">{{ $application->status->label() }}</flux:badge>
+                                @if (in_array($application->id, $newIds, true))
+                                    <flux:badge size="sm" color="emerald" data-test="application-new">{{ __('New') }}</flux:badge>
                                 @endif
-                            @endif
+                            </div>
+                            <flux:text size="sm">{{ __('Applied :date', ['date' => $application->created_at->isoFormat('ll')]) }}</flux:text>
+                            <flux:text size="sm" class="mt-1">{{ $application->resume->title ?? __('The candidate deleted this CV.') }}</flux:text>
                             <flux:text size="sm" class="mt-1" data-test="application-opens">
-                                {{ $application->opens_count > 0 ? __('CV opened :count times', ['count' => $application->opens_count]) : __('CV not opened yet') }}
+                                {{ $application->opens_count > 0 ? trans_choice('CV opened :count time|CV opened :count times', $application->opens_count) : __('CV not opened yet') }}
                             </flux:text>
                         </div>
 
-                        <flux:select size="sm" class="sm:w-48" :label="__('Status')" :value="$application->status->value" wire:change="setStatus({{ $application->id }}, $event.target.value)" data-test="application-status">
-                            @foreach (ApplicationStatus::chosenByCompany() as $option)
-                                <flux:select.option :value="$option->value">{{ $option->label() }}</flux:select.option>
+                        <flux:select size="sm" class="sm:w-48" :label="__('Status')" wire:key="status-{{ $application->id }}-{{ $application->status->value }}" wire:change="setStatus({{ $application->id }}, $event.target.value)" data-test="application-status">
+                            @foreach (ApplicationStatus::platformStages() as $option)
+                                <flux:select.option :value="$option->value" :selected="$option === $application->status">{{ $option->label() }}</flux:select.option>
                             @endforeach
                         </flux:select>
+                    </div>
+
+                    <div class="flex flex-wrap gap-2">
+                        @can('viewResume', $application)
+                            <flux:button size="sm" variant="primary" icon="document-text" :href="route('company.applications.cv', $application)" data-test="application-cv-link">{{ __('Open the CV') }}</flux:button>
+                            <flux:button size="sm" icon="arrow-down-tray" :href="route('company.applications.pdf', $application)" data-test="application-cv-download">{{ __('Download PDF') }}</flux:button>
+                        @endcan
+                        @can('manage', $application)
+                            <flux:button size="sm" icon="chat-bubble-left-right" wire:click="openContact({{ $application->id }})" data-test="application-contact">{{ __('Write to the candidate') }}</flux:button>
+                        @endcan
                     </div>
 
                     @if (filled($application->message))
@@ -336,10 +388,22 @@ new #[Title('Applications')] class extends Component {
 
                     <details class="text-sm" data-test="application-timeline-details">
                         <summary class="cursor-pointer text-zinc-600 dark:text-zinc-400">{{ __('Application timeline') }}</summary>
-                        <div class="mt-2">@include('partials.application-timeline', ['events' => $application->events])</div>
+                        <div class="mt-2">@include('partials.application-timeline', ['events' => $application->events, 'forCompany' => true])</div>
                     </details>
                 </div>
             @endforeach
         </div>
     @endif
+
+    <flux:modal name="contact-candidate" class="w-full max-w-lg">
+        <form wire:submit="sendMessage" class="flex flex-col gap-4" data-test="contact-form">
+            <flux:heading size="lg">{{ __('Write to the candidate') }}</flux:heading>
+            <flux:text>{{ __('The candidate gets your message by email and answers on the platform.') }}</flux:text>
+            <flux:textarea wire:model="contactBody" :label="__('Message')" rows="6" maxlength="{{ config('messaging.max_length') }}" required data-test="contact-body" />
+            <div class="flex justify-end gap-2">
+                <flux:modal.close><flux:button variant="ghost">{{ __('Cancel') }}</flux:button></flux:modal.close>
+                <flux:button type="submit" variant="primary" icon="paper-airplane" data-test="contact-submit">{{ __('Send message') }}</flux:button>
+            </div>
+        </form>
+    </flux:modal>
 </section>

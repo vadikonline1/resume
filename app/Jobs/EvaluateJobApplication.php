@@ -26,7 +26,7 @@ class EvaluateJobApplication implements ShouldQueue
 
     public function handle(CandidateEvaluator $evaluator): void
     {
-        $application = JobApplication::query()->with('job')->find($this->jobApplicationId);
+        $application = JobApplication::query()->active()->whereHas('job')->with('job')->find($this->jobApplicationId);
         $actor = User::query()->find($this->actorId);
 
         if ($application === null || $actor === null) {
